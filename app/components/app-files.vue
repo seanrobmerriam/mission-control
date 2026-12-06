@@ -42,7 +42,8 @@ function pick(path: string) {
   desktop.setProps(props.windowId, { path })
 }
 
-const workerOnline = computed(() => !!worker.value && now.value - worker.value.lastSeenAt < WORKER_ONLINE_MS)
+// The query keeps its last result when the workspace has no worker, so check it's this workspace's.
+const workerOnline = computed(() => !!worker.value && worker.value._id === workspace.value?.workerId && now.value - worker.value.lastSeenAt < WORKER_ONLINE_MS)
 const applyBusy = computed(() => workspace.value?.applyStatus === 'requested' || workspace.value?.applyStatus === 'applying')
 </script>
 

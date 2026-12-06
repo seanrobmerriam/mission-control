@@ -12,6 +12,7 @@ const connect = useConvexMutation(api.workspaces.connectWorker)
 const requestImport = useConvexMutation(api.workspaces.requestImport)
 const remove = useConvexMutation(api.workspaces.remove)
 const setChecks = useConvexMutation(api.workspaces.setChecks)
+const { demo } = useDemo()
 
 // Checks are edited locally and saved together.
 type Check = { name: string, command: string, askFirst: boolean }
@@ -64,7 +65,26 @@ async function doRemove() {
       </div>
     </section>
 
-    <section class="space-y-3">
+    <section
+      v-if="demo"
+      class="space-y-2"
+    >
+      <h3 class="font-semibold">
+        Project directory, worker & checks
+      </h3>
+      <p class="flex gap-2 rounded-lg border border-default bg-elevated/40 p-3 text-sm text-muted">
+        <UIcon
+          name="i-lucide-flask-conical"
+          class="mt-0.5 size-4 shrink-0"
+        />
+        {{ DEMO_AGENTS_NOTE }}
+      </p>
+    </section>
+
+    <section
+      v-if="!demo"
+      class="space-y-3"
+    >
       <div>
         <h3 class="font-semibold">
           Project directory & worker
@@ -156,7 +176,10 @@ async function doRemove() {
       </ul>
     </section>
 
-    <section class="space-y-3">
+    <section
+      v-if="!demo"
+      class="space-y-3"
+    >
       <div>
         <h3 class="font-semibold">
           Checks
@@ -218,7 +241,10 @@ async function doRemove() {
       </div>
     </section>
 
-    <section class="space-y-2">
+    <section
+      v-if="!workspace.demo"
+      class="space-y-2"
+    >
       <h3 class="font-semibold text-error">
         Danger zone
       </h3>

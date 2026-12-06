@@ -102,6 +102,8 @@ export default defineSchema({
     importError: v.optional(v.string()),
     applyStatus: v.optional(v.union(v.literal('requested'), v.literal('applying'), v.literal('done'), v.literal('error'))),
     applyMessage: v.optional(v.string()),
+    // The sample workspace on a demo deployment; it can't be deleted.
+    demo: v.optional(v.boolean()),
     // Commands agents may run (by name) on the worker's machine against their sandbox changes.
     checks: v.optional(v.array(projectCheck))
   }).index('by_workerId', ['workerId']),

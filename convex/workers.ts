@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import type { Doc } from './_generated/dataModel'
-import { logEvent } from './lib'
+import { assertNotDemo, logEvent } from './lib'
 
 export const list = query({
   args: {},
@@ -17,6 +17,7 @@ export const get = query({
 export const register = mutation({
   args: { name: v.string(), hostname: v.string(), projectPath: v.string(), version: v.string() },
   handler: async (ctx, args) => {
+    assertNotDemo('Connecting a worker')
     const existing = await ctx.db.query('workers').withIndex('by_projectPath', q => q.eq('projectPath', args.projectPath)).unique()
     const workerId = existing
       ? (await ctx.db.patch(existing._id, { ...args, lastSeenAt: Date.now() }), existing._id)

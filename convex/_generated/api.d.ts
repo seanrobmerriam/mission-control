@@ -11,6 +11,7 @@
 import type * as agents from "../agents.js";
 import type * as cleanup from "../cleanup.js";
 import type * as defaults from "../defaults.js";
+import type * as demo from "../demo.js";
 import type * as events from "../events.js";
 import type * as exec from "../exec.js";
 import type * as file from "../file.js";
@@ -36,6 +37,7 @@ declare const fullApi: ApiFromModules<{
   agents: typeof agents;
   cleanup: typeof cleanup;
   defaults: typeof defaults;
+  demo: typeof demo;
   events: typeof events;
   exec: typeof exec;
   file: typeof file;

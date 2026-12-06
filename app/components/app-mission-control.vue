@@ -22,6 +22,7 @@ const updateTask = useConvexMutation(api.missions.updateTask)
 const removeTask = useConvexMutation(api.missions.removeTask)
 const launch = useConvexMutation(api.agents.launch)
 const sendInstruction = useConvexMutation(api.agents.sendInstruction)
+const { demo } = useDemo()
 
 function select(id: string) {
   desktop.setProps(props.windowId, { missionId: id, new: '' })
@@ -323,7 +324,7 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
               color="neutral"
               variant="outline"
               icon="i-lucide-undo-2"
-              :disabled="!feedback.trim() || !latestRun"
+              :disabled="!feedback.trim() || !latestRun || demo"
               @click="requestChanges"
             >
               Request changes
@@ -480,14 +481,21 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
               icon="i-lucide-rocket"
               data-tour="mission-launch-button"
               :loading="launch.isPending.value"
-              :disabled="!launchConfig"
+              :disabled="!launchConfig || demo"
               @click="launchAgent"
             >
               Launch
             </UButton>
           </div>
           <p
-            v-if="!workspace?.workerId"
+            v-if="demo"
+            class="mb-3 flex items-center gap-2 text-xs text-muted"
+          >
+            <UIcon name="i-lucide-flask-conical" />
+            {{ DEMO_AGENTS_NOTE }}
+          </p>
+          <p
+            v-else-if="!workspace?.workerId"
             class="mb-3 flex items-center gap-2 text-xs text-warning"
           >
             <UIcon name="i-lucide-unplug" />

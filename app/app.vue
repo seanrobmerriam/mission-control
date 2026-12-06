@@ -18,10 +18,19 @@ watch(workspaces, (list) => {
   if (!list.some(w => w._id === workspaceId.value)) select(list[0]?._id)
 }, { immediate: true })
 
+// Demo deployments create their sample workspace on the first visit.
+const { demo, known: demoKnown } = useDemo()
+const convex = useConvexClient()
+watch(demo, (isDemo) => {
+  if (isDemo) convex.action(api.demo.ensureSeeded, {}).catch(err => console.error('Could not set up the demo', err))
+}, { immediate: true })
+const settingUpDemo = computed(() => demo.value && !workspace.value)
+
 // First visit: start the tour once the desktop (or the onboarding form) is on screen.
 const tour = useGuidedTour()
-watch(isPending, (pending) => {
-  if (!pending) nextTick(() => setTimeout(tour.startIfNew, 400))
+const readyForTour = computed(() => !isPending.value && demoKnown.value && !settingUpDemo.value)
+watch(readyForTour, (ready) => {
+  if (ready) nextTick(() => setTimeout(tour.startIfNew, 400))
 }, { immediate: true })
 
 // Notifications → toasts. Only toast ones that arrive while the desktop is open.
@@ -69,13 +78,19 @@ watch(notifications, (list) => {
 
       <main class="relative flex-1">
         <div
-          v-if="isPending"
+          v-if="isPending || !demoKnown || settingUpDemo"
           class="absolute inset-0 grid place-items-center text-muted"
         >
-          <UIcon
-            name="i-lucide-loader-circle"
-            class="size-6 animate-spin"
-          />
+          <div class="flex flex-col items-center gap-2">
+            <UIcon
+              name="i-lucide-loader-circle"
+              class="size-6 animate-spin"
+            />
+            <span
+              v-if="settingUpDemo"
+              class="text-sm"
+            >Setting up the demo…</span>
+          </div>
         </div>
 
         <WorkspaceOnboarding v-else-if="!workspace" />

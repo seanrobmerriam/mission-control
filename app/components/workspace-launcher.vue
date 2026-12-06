@@ -7,6 +7,7 @@ const open = defineModel<boolean>('open', { default: false })
 const { workspaceId, workspaces, select } = useWorkspace()
 const desktop = useDesktop()
 const tour = useGuidedTour()
+const { demo } = useDemo()
 const searchTerm = ref('')
 
 const { data: missions } = useConvexQuery(api.missions.list, () => ({ workspaceId: open.value ? workspaceId.value : undefined }))
@@ -44,14 +45,16 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
     {
       id: 'launch',
       label: 'Launch agent',
-      items: activeMissions.flatMap(m => (configs.value ?? []).map(c => ({
-        label: `${c.name} → ${m.title}`,
-        icon: c.icon,
-        onSelect: act(async () => {
-          const runId = await launch.mutate({ missionId: m._id, agentConfigId: c._id })
-          desktop.open('agent-run', { runId })
-        })
-      })))
+      items: demo.value
+        ? []
+        : activeMissions.flatMap(m => (configs.value ?? []).map(c => ({
+            label: `${c.name} → ${m.title}`,
+            icon: c.icon,
+            onSelect: act(async () => {
+              const runId = await launch.mutate({ missionId: m._id, agentConfigId: c._id })
+              desktop.open('agent-run', { runId })
+            })
+          })))
     },
     {
       id: 'apps',

@@ -18,6 +18,7 @@ export function useGuidedTour() {
   const desktop = useDesktop()
   const { workspace } = useWorkspace()
   const active = useState('mc:tourActive', () => false)
+  const { demo } = useDemo()
 
   function buildSteps(): DriveStep[] {
     const hasWorkspace = !!workspace.value
@@ -78,8 +79,10 @@ export function useGuidedTour() {
         element: at('worker-status'),
         waitForElement: 5000,
         popover: {
-          title: 'Worker status',
-          description: 'Shows whether the worker on your machine is online. Agents only run while it is; runs launched without one wait in the queue. Click it to open Settings.',
+          title: demo.value ? 'This is a demo' : 'Worker status',
+          description: demo.value
+            ? `Agents normally run on your machine through a local worker, shown here. ${DEMO_AGENTS_NOTE} The sample workspace shows a finished run from start to end.`
+            : 'Shows whether the worker on your machine is online. Agents only run while it is; runs launched without one wait in the queue. Click it to open Settings.',
           side: 'bottom',
           align: 'end'
         }
