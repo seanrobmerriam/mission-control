@@ -123,6 +123,7 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
         <UButton
           size="xs"
           icon="i-lucide-plus"
+          data-tour="mission-new"
           @click="openCreate"
         >
           New
@@ -302,7 +303,7 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
         </section>
 
         <!-- Tasks -->
-        <section>
+        <section data-tour="mission-tasks">
           <div class="mb-2 flex items-center gap-3">
             <h3 class="font-semibold">
               Tasks
@@ -420,7 +421,10 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
           <h3 class="mb-2 font-semibold">
             Agents
           </h3>
-          <div class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-default bg-elevated/30 p-3">
+          <div
+            class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-default bg-elevated/30 p-3"
+            data-tour="mission-launch"
+          >
             <USelect
               v-model="launchConfig"
               :items="(configs ?? []).map(c => ({ label: c.name, value: c._id, icon: c.icon }))"
@@ -434,6 +438,7 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
             />
             <UButton
               icon="i-lucide-rocket"
+              data-tour="mission-launch-button"
               :loading="launch.isPending.value"
               :disabled="!launchConfig"
               @click="launchAgent"
@@ -495,6 +500,7 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
       <template #body>
         <form
           class="space-y-4"
+          data-tour="mission-form"
           @submit.prevent="saveMission"
         >
           <UFormField

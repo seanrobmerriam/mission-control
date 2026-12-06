@@ -6,6 +6,7 @@ import { WORKER_ONLINE_MS, formatCost, timeAgo } from '~/utils/format'
 const emit = defineEmits<{ launcher: [] }>()
 const { workspaceId, workspace, workspaces, select } = useWorkspace()
 const desktop = useDesktop()
+const tour = useGuidedTour()
 const now = useNow(1000)
 
 const { data: runs } = useConvexQuery(api.agents.listRuns, () => ({ workspaceId: workspaceId.value }))
@@ -52,6 +53,7 @@ function openNotification(n: NonNullable<typeof notifications.value>[number]) {
         variant="ghost"
         trailing-icon="i-lucide-chevrons-up-down"
         class="font-semibold"
+        data-tour="workspace-menu"
       >
         <span class="grid size-6 place-items-center rounded-md bg-primary text-inverted">
           <UIcon
@@ -69,6 +71,7 @@ function openNotification(n: NonNullable<typeof notifications.value>[number]) {
       size="sm"
       icon="i-lucide-search"
       class="ml-2 hidden w-64 justify-start text-muted md:flex"
+      data-tour="launcher"
       :disabled="!workspace"
       @click="emit('launcher')"
     >
@@ -115,6 +118,7 @@ function openNotification(n: NonNullable<typeof notifications.value>[number]) {
           size="sm"
           :icon="workerOnline ? 'i-lucide-plug-zap' : 'i-lucide-unplug'"
           :class="workerOnline ? 'text-success' : 'text-muted'"
+          data-tour="worker-status"
           @click="desktop.open('settings')"
         >
           <span class="hidden lg:inline">{{ workerOnline ? 'Worker' : 'Offline' }}</span>
@@ -131,6 +135,17 @@ function openNotification(n: NonNullable<typeof notifications.value>[number]) {
         >
           {{ formatCost(usage) }}
         </UButton>
+      </UTooltip>
+
+      <UTooltip text="Take the tour">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          icon="i-lucide-circle-help"
+          aria-label="Take the tour"
+          @click="tour.start()"
+        />
       </UTooltip>
 
       <UPopover :content="{ align: 'end' }">

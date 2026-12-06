@@ -6,6 +6,7 @@ import { APPS, LAUNCHABLE_APPS } from '~/utils/apps'
 const open = defineModel<boolean>('open', { default: false })
 const { workspaceId, workspaces, select } = useWorkspace()
 const desktop = useDesktop()
+const tour = useGuidedTour()
 const searchTerm = ref('')
 
 const { data: missions } = useConvexQuery(api.missions.list, () => ({ workspaceId: open.value ? workspaceId.value : undefined }))
@@ -36,7 +37,8 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
       label: 'Actions',
       items: [
         { label: 'Create mission…', icon: 'i-lucide-plus', onSelect: act(() => desktop.open('missions', { new: '1' })) },
-        { label: 'New terminal', icon: 'i-lucide-square-terminal', onSelect: act(() => desktop.open('terminal', { n: String(Date.now()) })) }
+        { label: 'New terminal', icon: 'i-lucide-square-terminal', onSelect: act(() => desktop.open('terminal', { n: String(Date.now()) })) },
+        { label: 'Take the tour', icon: 'i-lucide-circle-help', onSelect: act(() => tour.start()) }
       ]
     },
     {

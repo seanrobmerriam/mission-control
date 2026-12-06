@@ -26,6 +26,7 @@
     "convex-nuxt": "0.1.5",
     "convex-vue": "^0.1.5",
     "diff": "^9.0.0",
+    "driver.js": "^1.14.0",
     "just-bash": "^3.6.2",
     "nuxt": "^4.7.1",
     "tailwindcss": "^4.3.5",

@@ -11,6 +11,7 @@ export type AppId
     | 'settings'
     | 'editor'
     | 'applications'
+    | 'app-store'
 
 export interface AppDefinition {
   id: AppId
@@ -36,7 +37,8 @@ export const APPS: Record<AppId, AppDefinition> = {
   'activity': { id: 'activity', description: 'Everything agents have done', title: 'Activity', icon: 'i-lucide-activity', inDock: true, size: { w: 820, h: 600 }, component: defineAsyncComponent(() => import('~/components/app-activity.vue')) },
   'settings': { id: 'settings', description: 'Workspace, worker and project connection', title: 'Settings', icon: 'i-lucide-settings', inDock: false, size: { w: 680, h: 560 }, component: defineAsyncComponent(() => import('~/components/app-settings.vue')) },
   'editor': { id: 'editor', description: 'View and edit one file', title: 'Editor', icon: 'i-lucide-file-code', inDock: false, needsContext: true, multi: true, size: { w: 820, h: 600 }, component: defineAsyncComponent(() => import('~/components/app-editor.vue')) },
-  'applications': { id: 'applications', description: 'Every app on this desktop', title: 'Applications', icon: 'i-lucide-layout-grid', inDock: true, size: { w: 720, h: 460 }, component: defineAsyncComponent(() => import('~/components/app-applications.vue')) }
+  'applications': { id: 'applications', description: 'Every app on this desktop', title: 'Applications', icon: 'i-lucide-layout-grid', inDock: true, size: { w: 720, h: 460 }, component: defineAsyncComponent(() => import('~/components/app-applications.vue')) },
+  'app-store': { id: 'app-store', description: 'Browse apps planned for Mission Control', title: 'App Store', icon: 'i-lucide-store', inDock: false, size: { w: 960, h: 620 }, component: defineAsyncComponent(() => import('~/components/app-app-store.vue')) }
 }
 
 export const DOCK_APPS: AppId[] = ['missions', 'agents', 'files', 'terminal', 'inbox', 'activity']

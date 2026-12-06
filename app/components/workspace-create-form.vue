@@ -43,6 +43,7 @@ async function submit() {
     <UFormField
       label="Workspace name"
       required
+      data-tour="workspace-name"
     >
       <UInput
         v-model="name"
@@ -51,20 +52,26 @@ async function submit() {
         autofocus
       />
     </UFormField>
-    <UFormField
-      label="Project directory"
-      help="Directories are connected through a local worker. Start one with the command below, then pick it here."
+    <div
+      class="space-y-4"
+      data-tour="workspace-worker"
     >
-      <USelect
-        v-model="workerId"
-        :items="items"
-        placeholder="No worker yet — connect later in Settings"
-        class="w-full"
-      />
-    </UFormField>
-    <pre class="rounded-md border border-default bg-muted px-3 py-2 font-mono text-xs text-toned">pnpm worker --dir /path/to/your/project</pre>
+      <UFormField
+        label="Project directory"
+        help="Directories are connected through a local worker. Start one with the command below, then pick it here."
+      >
+        <USelect
+          v-model="workerId"
+          :items="items"
+          placeholder="No worker yet — connect later in Settings"
+          class="w-full"
+        />
+      </UFormField>
+      <pre class="rounded-md border border-default bg-muted px-3 py-2 font-mono text-xs text-toned">pnpm worker --dir /path/to/your/project</pre>
+    </div>
     <UButton
       type="submit"
+      data-tour="workspace-create"
       block
       :loading="create.isPending.value"
       :disabled="!name.trim()"

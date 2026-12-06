@@ -31,7 +31,10 @@ const extras = computed(() => desktop.windows.value.filter(w => !APPS[w.app].inD
 
 <template>
   <nav class="pointer-events-none absolute inset-x-0 bottom-3 z-[100000] flex justify-center">
-    <div class="pointer-events-auto flex items-end gap-1.5 rounded-2xl border border-default bg-elevated/70 px-2.5 py-2 shadow-lg shadow-(--color-sand-900)/10 backdrop-blur-xl">
+    <div
+      data-tour="dock"
+      class="pointer-events-auto flex items-end gap-1.5 rounded-2xl border border-default bg-elevated/70 px-2.5 py-2 shadow-lg shadow-(--color-sand-900)/10 backdrop-blur-xl"
+    >
       <UTooltip
         v-for="app in DOCK_APPS"
         :key="app"
@@ -41,6 +44,7 @@ const extras = computed(() => desktop.windows.value.filter(w => !APPS[w.app].inD
         <button
           class="group relative grid size-12 place-items-center rounded-xl border border-default bg-default/80 transition hover:-translate-y-1 hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-primary"
           :aria-label="APPS[app].title"
+          :data-tour="`dock-${app}`"
           @click="activate(app)"
         >
           <UIcon

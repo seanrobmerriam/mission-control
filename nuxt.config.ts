@@ -24,12 +24,9 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css', '@wterm/vue/css'],
 
-  colorMode: {
-    preference: 'light',
-    fallback: 'light'
-  },
-
   ui: {
+    // Light theme only: without color mode, a saved "dark" preference can't add the .dark class.
+    colorMode: false,
     theme: {
       colors: ['primary', 'secondary', 'accent', 'info', 'success', 'warning', 'error']
     },

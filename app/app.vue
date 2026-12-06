@@ -18,6 +18,12 @@ watch(workspaces, (list) => {
   if (!list.some(w => w._id === workspaceId.value)) select(list[0]?._id)
 }, { immediate: true })
 
+// First visit: start the tour once the desktop (or the onboarding form) is on screen.
+const tour = useGuidedTour()
+watch(isPending, (pending) => {
+  if (!pending) nextTick(() => setTimeout(tour.startIfNew, 400))
+}, { immediate: true })
+
 // Notifications → toasts. Only toast ones that arrive while the desktop is open.
 const toast = useToast()
 const seen = new Set<string>()
