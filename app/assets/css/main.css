@@ -74,6 +74,26 @@
   --ui-text-highlighted: #2A2221;
   --ui-text-muted: #6F624F;
   --ui-text-dimmed: #7E705B;
+  --ui-text-toned: #564B3D;
+  --icon-color: #000;
+}
+
+/* Dark mode: the same warm palette, inverted to deep browns. */
+.dark {
+  --color-desktop: #171311;
+  --ui-bg: #1F1A18;
+  --ui-bg-muted: #262019;
+  --ui-bg-elevated: #2C2520;
+  --ui-bg-accented: #3A3129;
+  --ui-border: #3D342C;
+  --ui-border-muted: #2F2822;
+  --ui-border-accented: #54483C;
+  --ui-text: #E8DFD0;
+  --ui-text-highlighted: #FBF8F2;
+  --ui-text-muted: #B5A58A;
+  --ui-text-dimmed: #8F8069;
+  --ui-text-toned: #D9CBB2;
+  --icon-color: #F5EEE1;
 }
 
 html, body, #__nuxt {
@@ -91,12 +111,12 @@ html, body, #__nuxt {
 }
 
 /*
- * Icons: black strokes, slightly larger. Lives in the base layer so an
+ * Icons: black strokes (light in dark mode), slightly larger. Lives in the base layer so an
  * explicit utility on an icon (a status color like text-warning) still wins.
  */
 @layer base {
   .iconify {
-    color: #000;
+    color: var(--icon-color);
     scale: 1.15;
   }
 }
