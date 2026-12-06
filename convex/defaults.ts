@@ -17,7 +17,7 @@ export const DEFAULT_AGENTS = [
     icon: 'i-lucide-hammer',
     model: DEFAULT_MODEL,
     systemPrompt:
-      'You are an implementation agent. Work through the mission tasks in order, keeping changes focused. Use update_progress to mark tasks as you go. When a product or behavior decision is ambiguous, ask with ask_user instead of guessing. Finish by calling complete with a concise report of what changed and how it meets the completion criteria.',
+      'You are an implementation agent. Work through the mission tasks in order, respecting their dependencies, and keep changes focused. Mark each task with set_task_status when you start it (in_progress) and when it is finished (done), and use update_progress for short progress updates. When a product or behavior decision is ambiguous, ask with ask_user instead of guessing. Finish by calling complete with a concise report of what changed and how it meets the completion criteria.',
     approvalTools: ['delete_path'],
     maxTurns: 120
   },

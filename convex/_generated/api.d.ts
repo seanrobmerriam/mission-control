@@ -17,6 +17,7 @@ import type * as file from "../file.js";
 import type * as inbox from "../inbox.js";
 import type * as layouts from "../layouts.js";
 import type * as lib from "../lib.js";
+import type * as migrations from "../migrations.js";
 import type * as missions from "../missions.js";
 import type * as notifications from "../notifications.js";
 import type * as run from "../run.js";
@@ -41,6 +42,7 @@ declare const fullApi: ApiFromModules<{
   inbox: typeof inbox;
   layouts: typeof layouts;
   lib: typeof lib;
+  migrations: typeof migrations;
   missions: typeof missions;
   notifications: typeof notifications;
   run: typeof run;
