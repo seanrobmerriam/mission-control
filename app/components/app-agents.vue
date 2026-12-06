@@ -19,7 +19,7 @@ const tab = computed({
   set: v => desktop.setProps(props.windowId, { tab: v })
 })
 
-const TOOLS = ['bash', 'write_file', 'read_file', 'delete_path', 'list_changes', 'update_progress', 'set_task_status', 'propose_plan', 'ask_user', 'request_approval', 'complete']
+const TOOLS = ['bash', 'write_file', 'read_file', 'delete_path', 'list_changes', 'update_progress', 'set_task_status', 'propose_plan', 'ask_user', 'request_approval', 'complete', 'run_check']
 const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2']
 
 type Role = NonNullable<Doc<'agentConfigs'>['role']>

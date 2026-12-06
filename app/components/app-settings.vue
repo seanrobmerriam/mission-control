@@ -11,6 +11,20 @@ const rename = useConvexMutation(api.workspaces.rename)
 const connect = useConvexMutation(api.workspaces.connectWorker)
 const requestImport = useConvexMutation(api.workspaces.requestImport)
 const remove = useConvexMutation(api.workspaces.remove)
+const setChecks = useConvexMutation(api.workspaces.setChecks)
+
+// Checks are edited locally and saved together.
+type Check = { name: string, command: string, askFirst: boolean }
+const checks = ref<Check[]>([])
+watch(() => workspace.value?.checks, c => (checks.value = (c ?? []).map(x => ({ ...x }))), { immediate: true })
+const checksDirty = computed(() => JSON.stringify(checks.value) !== JSON.stringify(workspace.value?.checks ?? []))
+function addCheck() {
+  checks.value.push({ name: '', command: '', askFirst: true })
+}
+async function saveChecks() {
+  if (!workspace.value) return
+  await setChecks.mutate({ workspaceId: workspace.value._id, checks: checks.value })
+}
 
 const name = ref('')
 watch(() => workspace.value?.name, n => (name.value = n ?? ''), { immediate: true })
@@ -140,6 +154,68 @@ async function doRemove() {
           </UButton>
         </li>
       </ul>
+    </section>
+
+    <section class="space-y-3">
+      <div>
+        <h3 class="font-semibold">
+          Checks
+        </h3>
+        <p class="text-sm text-muted">
+          Tests, builds and linters agents can run with <code class="font-mono text-xs">run_check</code>. They run on the worker's machine in a scratch copy of the project with the sandbox changes applied, so the code agents wrote executes there. Your project directory is not changed.
+        </p>
+      </div>
+      <ul class="space-y-2">
+        <li
+          v-for="(check, i) in checks"
+          :key="i"
+          class="flex items-center gap-2"
+        >
+          <UInput
+            v-model="check.name"
+            placeholder="test"
+            class="w-28"
+          />
+          <UInput
+            v-model="check.command"
+            placeholder="pnpm test"
+            class="flex-1 font-mono"
+          />
+          <UTooltip text="Ask in the Inbox before every run">
+            <UCheckbox
+              v-model="check.askFirst"
+              label="Ask first"
+            />
+          </UTooltip>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            icon="i-lucide-trash-2"
+            aria-label="Remove check"
+            @click="checks.splice(i, 1)"
+          />
+        </li>
+      </ul>
+      <div class="flex gap-2">
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-lucide-plus"
+          @click="addCheck"
+        >
+          Add check
+        </UButton>
+        <UButton
+          size="sm"
+          :disabled="!checksDirty"
+          :loading="setChecks.isPending.value"
+          @click="saveChecks"
+        >
+          Save checks
+        </UButton>
+      </div>
     </section>
 
     <section class="space-y-2">

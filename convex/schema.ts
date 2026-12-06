@@ -54,6 +54,13 @@ export const inboxStatus = v.union(
   v.literal('cancelled')
 )
 
+export const projectCheck = v.object({
+  name: v.string(),
+  command: v.string(),
+  // Ask in the Inbox before every run: the agent's code executes on the operator's machine.
+  askFirst: v.boolean()
+})
+
 export const windowState = v.object({
   id: v.string(),
   app: v.string(),
@@ -94,7 +101,9 @@ export default defineSchema({
     importedFiles: v.optional(v.number()),
     importError: v.optional(v.string()),
     applyStatus: v.optional(v.union(v.literal('requested'), v.literal('applying'), v.literal('done'), v.literal('error'))),
-    applyMessage: v.optional(v.string())
+    applyMessage: v.optional(v.string()),
+    // Commands agents may run (by name) on the worker's machine against their sandbox changes.
+    checks: v.optional(v.array(projectCheck))
   }).index('by_workerId', ['workerId']),
 
   // ---- Sandbox (just-bash virtual filesystem backed by Convex storage) ----
