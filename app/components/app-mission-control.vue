@@ -15,6 +15,7 @@ const { data: configs } = useConvexQuery(api.agents.listConfigs, () => ({ worksp
 const { data: changes } = useConvexQuery(api.file.changes, () => ({ sandboxId: workspace.value?.sandboxId }))
 
 const createMission = useConvexMutation(api.missions.create)
+const acceptMission = useConvexMutation(api.missions.accept)
 const updateMission = useConvexMutation(api.missions.update)
 const addTask = useConvexMutation(api.missions.addTask)
 const updateTask = useConvexMutation(api.missions.updateTask)
@@ -103,7 +104,7 @@ const feedback = ref('')
 const latestRun = computed(() => detail.value?.runs[0])
 async function accept() {
   if (!selectedId.value) return
-  await updateMission.mutate({ missionId: selectedId.value, status: 'completed' })
+  await acceptMission.mutate({ missionId: selectedId.value })
 }
 async function requestChanges() {
   if (!latestRun.value || !feedback.value.trim()) return
@@ -298,13 +299,20 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
             v-if="detail.mission.status === 'review'"
             class="flex flex-wrap items-end gap-2"
           >
-            <UButton
-              icon="i-lucide-check"
-              color="success"
-              @click="accept"
+            <UTooltip
+              :text="workspace?.workerId
+                ? `Marks the mission complete and writes ${changes?.length ?? 0} changed files to ${workspace.projectPath ?? 'the project directory'}`
+                : 'No worker connected: changes stay in the sandbox until you apply them from Files'"
             >
-              Accept mission
-            </UButton>
+              <UButton
+                icon="i-lucide-check"
+                color="success"
+                :loading="acceptMission.isPending.value"
+                @click="accept"
+              >
+                {{ workspace?.workerId && changes?.length ? `Accept and apply ${changes.length} ${changes.length === 1 ? 'file' : 'files'}` : 'Accept mission' }}
+              </UButton>
+            </UTooltip>
             <UInput
               v-model="feedback"
               placeholder="…or describe what to change"
