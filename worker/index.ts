@@ -260,23 +260,45 @@ function formatExec(r: { stdout: string, stderr: string, exitCode: number, cwd: 
   return out.trim()
 }
 
+const MAX_REPORT_CHARS = 6000
+const MAX_PROJECT_INSTRUCTIONS_CHARS = 20_000
+const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max)}\n…(truncated)` : s)
+
 function buildPrompt(c: Claimed, instructions: string[]) {
   const m = c.mission!
+  const titles = new Map(c.tasks.map(t => [t._id, t.title]))
   const tasks = c.tasks.length
-    ? c.tasks.map(t => `- [${t.status}] (task_id: ${t._id}) ${t.title}${t.detail ? ` — ${t.detail}` : ''}`).join('\n')
+    ? c.tasks.map((t) => {
+        const after = t.dependsOn.map(d => titles.get(d)).filter(Boolean)
+        return `- [${t.status}] (task_id: ${t._id}) ${t.title}${t.detail ? ` — ${t.detail}` : ''}${after.length ? ` (after: ${after.join('; ')})` : ''}`
+      }).join('\n')
     : '(no tasks yet)'
+  const earlier = c.earlierReports.length
+    ? c.earlierReports.map(r => `### ${r.agentName} — ${new Date(r.endedAt).toISOString()}\n${clip(r.report, MAX_REPORT_CHARS)}`).join('\n\n')
+    : ''
   return [
     `# Mission: ${m.title}`,
     `## Objective\n${m.objective}`,
     m.instructions && `## Instructions\n${m.instructions}`,
     m.completionCriteria && `## Completion criteria\n${m.completionCriteria}`,
-    `## Tasks\n${tasks}`,
+    `## Tasks\nA task marked "after" should only start once those tasks are done.\n${tasks}`,
+    earlier && `## Reports from earlier runs on this mission\nBuild on this work rather than redoing it.\n\n${earlier}`,
     instructions.length ? `## Notes from the operator\n${instructions.join('\n\n')}` : '',
     'Begin.'
   ].filter(Boolean).join('\n\n')
 }
 
-function systemPrompt(c: Claimed) {
+/** The project's own agent instructions (CLAUDE.md, AGENTS.md) as they are in the sandbox. */
+async function projectInstructions(read: (path: string) => Promise<string | null>) {
+  const parts: string[] = []
+  for (const name of ['CLAUDE.md', 'AGENTS.md']) {
+    const text = await read(`${PROJECT_ROOT}/${name}`)
+    if (text?.trim()) parts.push(`### ${name}\n${clip(text.trim(), MAX_PROJECT_INSTRUCTIONS_CHARS)}`)
+  }
+  return parts.join('\n\n')
+}
+
+function systemPrompt(c: Claimed, projectNotes: string) {
   return `${c.config!.systemPrompt}
 
 You are running inside Mission Control, an operating environment where a human directs agents and reviews their work.
@@ -286,7 +308,14 @@ Environment:
 - Your changes stay in the sandbox. The human reviews them and decides whether to apply them to their real project.
 - Keep the human informed with update_progress (one-line summaries of observable progress, not private reasoning).
 - When something needs the human's decision, call ask_user or request_approval and wait for the answer. Don't guess on product decisions.
-- When the mission's completion criteria are met (or you can go no further), call complete with a concise report: what changed, which files, how criteria are met, anything left open.`
+- When the mission's completion criteria are met (or you can go no further), call complete with a concise report: what changed, which files, how criteria are met, anything left open.${projectNotes
+  ? `
+
+## Project instructions
+The project's own instructions for agents follow. Follow them where they apply inside this sandbox.
+
+${projectNotes}`
+  : ''}`
 }
 
 async function runAgent(workerId: Id<'workers'>, runId: Id<'agentRuns'>) {
@@ -459,6 +488,11 @@ async function runAgent(workerId: Id<'workers'>, runId: Id<'agentRuns'>) {
     busy = true
   })
 
+  const projectNotes = await projectInstructions(async (path) => {
+    const r = await exec(`cat -- '${path}' 2>/dev/null`)
+    return r.exitCode === 0 ? r.stdout : null
+  })
+
   const runDir = join(homedir(), '.mission-control', 'runs', runId)
   await mkdir(runDir, { recursive: true })
 
@@ -471,7 +505,7 @@ async function runAgent(workerId: Id<'workers'>, runId: Id<'agentRuns'>) {
         abortController: abort,
         cwd: runDir,
         model: config.model,
-        systemPrompt: systemPrompt(c),
+        systemPrompt: systemPrompt(c, projectNotes),
         tools: [],
         mcpServers: { os },
         canUseTool,

@@ -196,7 +196,13 @@ export const claimRun = mutation({
     const config = await ctx.db.get(run.agentConfigId)
     const ws = await ctx.db.get(run.workspaceId)
     const tasks = await ctx.db.query('tasks').withIndex('by_missionId_and_order', q => q.eq('missionId', run.missionId)).take(200)
-    return { run, mission, config, workspace: ws, tasks }
+    // Reports from other agents that worked on this mission, oldest first, so this run can build on them.
+    const earlier = await ctx.db.query('agentRuns').withIndex('by_missionId', q => q.eq('missionId', run.missionId)).order('desc').take(20)
+    const earlierReports = earlier
+      .filter(r => r._id !== runId && r.report)
+      .reverse()
+      .map(r => ({ agentName: r.agentName, report: r.report!, endedAt: r.endedAt ?? r.updatedAt }))
+    return { run, mission, config, workspace: ws, tasks, earlierReports }
   }
 })
 
