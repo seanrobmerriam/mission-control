@@ -46,7 +46,8 @@ export const update = mutation({
     objective: v.optional(v.string()),
     instructions: v.optional(v.string()),
     completionCriteria: v.optional(v.string()),
-    status: v.optional(missionStatus)
+    status: v.optional(missionStatus),
+    autoHandoff: v.optional(v.boolean())
   },
   handler: async (ctx, { missionId, ...patch }) => {
     const mission = await ctx.db.get(missionId)

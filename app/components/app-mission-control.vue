@@ -447,9 +447,20 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
 
         <!-- Agents -->
         <section>
-          <h3 class="mb-2 font-semibold">
-            Agents
-          </h3>
+          <div class="mb-2 flex items-center gap-3">
+            <h3 class="font-semibold">
+              Agents
+            </h3>
+            <UTooltip text="When an agent reports, the next one starts on its own: Planner, then Implementer, then Reviewer. You still approve the plan and accept the result.">
+              <USwitch
+                :model-value="!!detail.mission.autoHandoff"
+                label="Hand off automatically"
+                size="sm"
+                class="ml-auto"
+                @update:model-value="v => updateMission.mutate({ missionId: detail!.mission._id, autoHandoff: v })"
+              />
+            </UTooltip>
+          </div>
           <div
             class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-default bg-elevated/30 p-3"
             data-tour="mission-launch"

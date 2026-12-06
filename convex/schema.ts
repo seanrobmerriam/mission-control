@@ -150,6 +150,8 @@ export default defineSchema({
     report: v.optional(v.string()),
     // Findings from a reviewer agent, kept apart from the completion report.
     review: v.optional(v.string()),
+    // Planner → Implementer → Reviewer: each report launches the next agent.
+    autoHandoff: v.optional(v.boolean()),
     updatedAt: v.number()
   }).index('by_workspaceId', ['workspaceId']),
 

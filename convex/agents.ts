@@ -91,33 +91,63 @@ export const launch = mutation({
     const mission = await ctx.db.get(missionId)
     const config = await ctx.db.get(agentConfigId)
     if (!mission || !config) throw new Error('Mission or agent not found')
-    const ws = await ctx.db.get(mission.workspaceId)
-    if (!ws) throw new Error('Workspace not found')
-    const sessionId = await ctx.db.insert('sessions', { sandboxId: ws.sandboxId, cwd: '/project', label: config.name })
-    const runId = await ctx.db.insert('agentRuns', {
-      workspaceId: mission.workspaceId,
-      missionId,
-      agentConfigId,
-      agentName: config.name,
-      sessionId,
-      status: 'queued',
-      updatedAt: Date.now()
-    })
-    if (note?.trim()) await ctx.db.insert('runInstructions', { runId, text: note.trim(), delivered: false })
-    if (mission.status === 'draft' || mission.status === 'review' || mission.status === 'completed') {
-      await touchMission(ctx, missionId, { status: 'active' })
-    }
-    await logEvent(ctx, {
-      workspaceId: mission.workspaceId,
-      missionId,
-      runId,
-      kind: 'status',
-      title: `Launched ${config.name}`,
-      body: ws.workerId ? undefined : 'No worker is connected to this workspace yet — the run will start once one connects.'
-    })
-    return runId
+    return await launchRun(ctx, mission, config, note)
   }
 })
+
+/** Queue a run of `config` on `mission`. Shared by the Launch button and automatic hand-off. */
+async function launchRun(ctx: MutationCtx, mission: Doc<'missions'>, config: Doc<'agentConfigs'>, note?: string, launchedBy?: string) {
+  const missionId = mission._id
+  const agentConfigId = config._id
+  const ws = await ctx.db.get(mission.workspaceId)
+  if (!ws) throw new Error('Workspace not found')
+  const sessionId = await ctx.db.insert('sessions', { sandboxId: ws.sandboxId, cwd: '/project', label: config.name })
+  const runId = await ctx.db.insert('agentRuns', {
+    workspaceId: mission.workspaceId,
+    missionId,
+    agentConfigId,
+    agentName: config.name,
+    sessionId,
+    status: 'queued',
+    updatedAt: Date.now()
+  })
+  if (note?.trim()) await ctx.db.insert('runInstructions', { runId, text: note.trim(), delivered: false })
+  if (mission.status === 'draft' || mission.status === 'review' || mission.status === 'completed') {
+    await touchMission(ctx, missionId, { status: 'active' })
+  }
+  await logEvent(ctx, {
+    workspaceId: mission.workspaceId,
+    missionId,
+    runId,
+    kind: 'status',
+    title: launchedBy ? `${launchedBy} handed off to ${config.name}` : `Launched ${config.name}`,
+    body: ws.workerId ? undefined : 'No worker is connected to this workspace yet — the run will start once one connects.'
+  })
+  return runId
+}
+
+const NEXT_ROLE: Partial<Record<NonNullable<Doc<'agentConfigs'>['role']>, NonNullable<Doc<'agentConfigs'>['role']>>> = {
+  planner: 'implementer',
+  implementer: 'reviewer'
+}
+
+/** With automatic hand-off on, launch the agent that comes after `config` in Planner → Implementer → Reviewer. */
+async function handOff(ctx: MutationCtx, run: Doc<'agentRuns'>, config: Doc<'agentConfigs'> | null) {
+  const mission = await ctx.db.get(run.missionId)
+  const nextRole = config?.role && NEXT_ROLE[config.role]
+  if (!mission?.autoHandoff || !nextRole) return false
+  const configs = await ctx.db.query('agentConfigs').withIndex('by_workspaceId', q => q.eq('workspaceId', run.workspaceId)).take(100)
+  const next = configs.find(c => c.role === nextRole)
+  if (!next) {
+    await logEvent(ctx, { workspaceId: run.workspaceId, missionId: run.missionId, runId: run._id, kind: 'status', title: `No ${nextRole} agent to hand off to`, body: 'Give an agent that role in the Agents app.' })
+    return false
+  }
+  const note = nextRole === 'implementer'
+    ? `${run.agentName} planned this mission. Work through the approved tasks.`
+    : `${run.agentName} finished the work. Review the changes against the completion criteria.`
+  await launchRun(ctx, mission, next, note, run.agentName)
+  return true
+}
 
 async function setRunStatus(ctx: MutationCtx, run: Doc<'agentRuns'>, status: Doc<'agentRuns'>['status'], title: string) {
   await ctx.db.patch(run._id, { status, control: undefined, updatedAt: Date.now(), ...(ACTIVE.includes(status) ? {} : { endedAt: Date.now() }) })
@@ -238,6 +268,7 @@ export const submitReport = mutation({
     const isReview = config?.role === 'reviewer'
     await ctx.db.patch(runId, { report, updatedAt: Date.now() })
     await touchMission(ctx, run.missionId, isReview ? { status: 'review', review: report } : { status: 'review', report, review: undefined })
+    if (await handOff(ctx, run, config)) return null
     await logEvent(ctx, {
       workspaceId: run.workspaceId,
       missionId: run.missionId,
