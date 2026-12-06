@@ -20,3 +20,23 @@ export const fixImplementerPrompt = internalMutation({
     return fixed
   }
 })
+
+const DEFAULT_ROLES = { Planner: 'planner', Implementer: 'implementer', Reviewer: 'reviewer' } as const
+
+/**
+ * One-off: give the default agents in existing workspaces their role.
+ * Run with: npx convex run migrations:backfillRoles
+ */
+export const backfillRoles = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    let updated = 0
+    for await (const config of ctx.db.query('agentConfigs')) {
+      const role = DEFAULT_ROLES[config.name as keyof typeof DEFAULT_ROLES]
+      if (config.role || !role) continue
+      await ctx.db.patch(config._id, { role })
+      updated++
+    }
+    return updated
+  }
+})

@@ -41,6 +41,9 @@ export const eventKind = v.union(
   v.literal('error')
 )
 
+// What an agent is for. Drives where its report goes and who it hands off to.
+export const agentRole = v.union(v.literal('planner'), v.literal('implementer'), v.literal('reviewer'))
+
 export const inboxKind = v.union(v.literal('question'), v.literal('approval'), v.literal('plan'))
 
 export const inboxStatus = v.union(
@@ -133,7 +136,8 @@ export default defineSchema({
     systemPrompt: v.string(),
     // Tool names (e.g. "bash", "write_file") that need approval in the Inbox before they run.
     approvalTools: v.array(v.string()),
-    maxTurns: v.number()
+    maxTurns: v.number(),
+    role: v.optional(agentRole)
   }).index('by_workspaceId', ['workspaceId']),
 
   missions: defineTable({
@@ -144,6 +148,8 @@ export default defineSchema({
     completionCriteria: v.string(),
     status: missionStatus,
     report: v.optional(v.string()),
+    // Findings from a reviewer agent, kept apart from the completion report.
+    review: v.optional(v.string()),
     updatedAt: v.number()
   }).index('by_workspaceId', ['workspaceId']),
 

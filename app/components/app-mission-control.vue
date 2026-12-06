@@ -247,7 +247,7 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
 
         <!-- Review -->
         <section
-          v-if="detail.mission.report"
+          v-if="detail.mission.report || detail.mission.review"
           class="space-y-3 rounded-lg border p-4"
           :class="detail.mission.status === 'review' ? 'border-(--ui-accent)/50 bg-(--ui-accent)/5' : 'border-default'"
         >
@@ -257,7 +257,7 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
               class="size-5 text-(--ui-accent)"
             />
             <h3 class="font-semibold">
-              Completion report
+              {{ detail.mission.report ? 'Completion report' : 'Review findings' }}
             </h3>
             <UButton
               class="ml-auto"
@@ -270,9 +270,30 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
               Review {{ changes?.length ?? 0 }} changed files
             </UButton>
           </div>
-          <p class="prose-pre text-sm">
+          <p
+            v-if="detail.mission.report"
+            class="prose-pre text-sm"
+          >
             {{ detail.mission.report }}
           </p>
+          <div
+            v-if="detail.mission.review"
+            class="rounded-md border border-default bg-default/60 p-3"
+          >
+            <p
+              v-if="detail.mission.report"
+              class="mb-1 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase"
+            >
+              <UIcon
+                name="i-lucide-scan-search"
+                class="size-3.5"
+              />
+              Review findings
+            </p>
+            <p class="prose-pre text-sm">
+              {{ detail.mission.review }}
+            </p>
+          </div>
           <div
             v-if="detail.mission.status === 'review'"
             class="flex flex-wrap items-end gap-2"

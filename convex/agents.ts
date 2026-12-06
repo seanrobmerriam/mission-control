@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import type { MutationCtx } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
-import { runStatus } from './schema'
+import { agentRole, runStatus } from './schema'
 import { logEvent, notify, touchMission } from './lib'
 
 const ACTIVE: Doc<'agentRuns'>['status'][] = ['queued', 'running', 'waiting']
@@ -24,7 +24,8 @@ const configFields = {
   model: v.string(),
   systemPrompt: v.string(),
   approvalTools: v.array(v.string()),
-  maxTurns: v.number()
+  maxTurns: v.number(),
+  role: v.optional(agentRole)
 }
 
 export const saveConfig = mutation({
@@ -222,21 +223,34 @@ export const updateRun = mutation({
   }
 })
 
-/** Worker: record the agent's completion report; the mission moves to review. */
+/**
+ * Worker: record the agent's report; the mission moves to review.
+ * A reviewer's report becomes the mission's review findings, leaving the completion report intact.
+ * A new completion report clears findings about the previous one.
+ */
 export const submitReport = mutation({
   args: { runId: v.id('agentRuns'), report: v.string() },
   handler: async (ctx, { runId, report }) => {
     const run = await ctx.db.get(runId)
     if (!run) throw new Error('Run not found')
     const mission = await ctx.db.get(run.missionId)
+    const config = await ctx.db.get(run.agentConfigId)
+    const isReview = config?.role === 'reviewer'
     await ctx.db.patch(runId, { report, updatedAt: Date.now() })
-    await touchMission(ctx, run.missionId, { status: 'review', report })
-    await logEvent(ctx, { workspaceId: run.workspaceId, missionId: run.missionId, runId, kind: 'report', title: `${run.agentName} submitted a completion report`, body: report })
+    await touchMission(ctx, run.missionId, isReview ? { status: 'review', review: report } : { status: 'review', report, review: undefined })
+    await logEvent(ctx, {
+      workspaceId: run.workspaceId,
+      missionId: run.missionId,
+      runId,
+      kind: 'report',
+      title: isReview ? `${run.agentName} submitted review findings` : `${run.agentName} submitted a completion report`,
+      body: report
+    })
     await notify(ctx, {
       workspaceId: run.workspaceId,
       kind: 'completed',
       title: `${run.agentName} finished`,
-      body: `“${mission?.title}” is ready for review.`,
+      body: isReview ? `Review findings for “${mission?.title}” are ready.` : `“${mission?.title}” is ready for review.`,
       runId,
       missionId: run.missionId
     })
