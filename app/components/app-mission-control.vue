@@ -15,6 +15,7 @@ const { data: configs } = useConvexQuery(api.agents.listConfigs, () => ({ worksp
 const { data: changes } = useConvexQuery(api.file.changes, () => ({ sandboxId: workspace.value?.sandboxId }))
 
 const createMission = useConvexMutation(api.missions.create)
+const acceptMission = useConvexMutation(api.missions.accept)
 const updateMission = useConvexMutation(api.missions.update)
 const addTask = useConvexMutation(api.missions.addTask)
 const updateTask = useConvexMutation(api.missions.updateTask)
@@ -103,7 +104,7 @@ const feedback = ref('')
 const latestRun = computed(() => detail.value?.runs[0])
 async function accept() {
   if (!selectedId.value) return
-  await updateMission.mutate({ missionId: selectedId.value, status: 'completed' })
+  await acceptMission.mutate({ missionId: selectedId.value })
 }
 async function requestChanges() {
   if (!latestRun.value || !feedback.value.trim()) return
@@ -247,7 +248,7 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
 
         <!-- Review -->
         <section
-          v-if="detail.mission.report"
+          v-if="detail.mission.report || detail.mission.review"
           class="space-y-3 rounded-lg border p-4"
           :class="detail.mission.status === 'review' ? 'border-(--ui-accent)/50 bg-(--ui-accent)/5' : 'border-default'"
         >
@@ -257,7 +258,7 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
               class="size-5 text-(--ui-accent)"
             />
             <h3 class="font-semibold">
-              Completion report
+              {{ detail.mission.report ? 'Completion report' : 'Review findings' }}
             </h3>
             <UButton
               class="ml-auto"
@@ -270,20 +271,48 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
               Review {{ changes?.length ?? 0 }} changed files
             </UButton>
           </div>
-          <p class="prose-pre text-sm">
+          <p
+            v-if="detail.mission.report"
+            class="prose-pre text-sm"
+          >
             {{ detail.mission.report }}
           </p>
+          <div
+            v-if="detail.mission.review"
+            class="rounded-md border border-default bg-default/60 p-3"
+          >
+            <p
+              v-if="detail.mission.report"
+              class="mb-1 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase"
+            >
+              <UIcon
+                name="i-lucide-scan-search"
+                class="size-3.5"
+              />
+              Review findings
+            </p>
+            <p class="prose-pre text-sm">
+              {{ detail.mission.review }}
+            </p>
+          </div>
           <div
             v-if="detail.mission.status === 'review'"
             class="flex flex-wrap items-end gap-2"
           >
-            <UButton
-              icon="i-lucide-check"
-              color="success"
-              @click="accept"
+            <UTooltip
+              :text="workspace?.workerId
+                ? `Marks the mission complete and writes ${changes?.length ?? 0} changed files to ${workspace.projectPath ?? 'the project directory'}`
+                : 'No worker connected: changes stay in the sandbox until you apply them from Files'"
             >
-              Accept mission
-            </UButton>
+              <UButton
+                icon="i-lucide-check"
+                color="success"
+                :loading="acceptMission.isPending.value"
+                @click="accept"
+              >
+                {{ workspace?.workerId && changes?.length ? `Accept and apply ${changes.length} ${changes.length === 1 ? 'file' : 'files'}` : 'Accept mission' }}
+              </UButton>
+            </UTooltip>
             <UInput
               v-model="feedback"
               placeholder="…or describe what to change"
@@ -418,9 +447,20 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
 
         <!-- Agents -->
         <section>
-          <h3 class="mb-2 font-semibold">
-            Agents
-          </h3>
+          <div class="mb-2 flex items-center gap-3">
+            <h3 class="font-semibold">
+              Agents
+            </h3>
+            <UTooltip text="When an agent reports, the next one starts on its own: Planner, then Implementer, then Reviewer. You still approve the plan and accept the result.">
+              <USwitch
+                :model-value="!!detail.mission.autoHandoff"
+                label="Hand off automatically"
+                size="sm"
+                class="ml-auto"
+                @update:model-value="v => updateMission.mutate({ missionId: detail!.mission._id, autoHandoff: v })"
+              />
+            </UTooltip>
+          </div>
           <div
             class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-default bg-elevated/30 p-3"
             data-tour="mission-launch"

@@ -41,6 +41,9 @@ export const eventKind = v.union(
   v.literal('error')
 )
 
+// What an agent is for. Drives where its report goes and who it hands off to.
+export const agentRole = v.union(v.literal('planner'), v.literal('implementer'), v.literal('reviewer'))
+
 export const inboxKind = v.union(v.literal('question'), v.literal('approval'), v.literal('plan'))
 
 export const inboxStatus = v.union(
@@ -50,6 +53,13 @@ export const inboxStatus = v.union(
   v.literal('rejected'),
   v.literal('cancelled')
 )
+
+export const projectCheck = v.object({
+  name: v.string(),
+  command: v.string(),
+  // Ask in the Inbox before every run: the agent's code executes on the operator's machine.
+  askFirst: v.boolean()
+})
 
 export const windowState = v.object({
   id: v.string(),
@@ -91,7 +101,9 @@ export default defineSchema({
     importedFiles: v.optional(v.number()),
     importError: v.optional(v.string()),
     applyStatus: v.optional(v.union(v.literal('requested'), v.literal('applying'), v.literal('done'), v.literal('error'))),
-    applyMessage: v.optional(v.string())
+    applyMessage: v.optional(v.string()),
+    // Commands agents may run (by name) on the worker's machine against their sandbox changes.
+    checks: v.optional(v.array(projectCheck))
   }).index('by_workerId', ['workerId']),
 
   // ---- Sandbox (just-bash virtual filesystem backed by Convex storage) ----
@@ -133,7 +145,8 @@ export default defineSchema({
     systemPrompt: v.string(),
     // Tool names (e.g. "bash", "write_file") that need approval in the Inbox before they run.
     approvalTools: v.array(v.string()),
-    maxTurns: v.number()
+    maxTurns: v.number(),
+    role: v.optional(agentRole)
   }).index('by_workspaceId', ['workspaceId']),
 
   missions: defineTable({
@@ -144,6 +157,10 @@ export default defineSchema({
     completionCriteria: v.string(),
     status: missionStatus,
     report: v.optional(v.string()),
+    // Findings from a reviewer agent, kept apart from the completion report.
+    review: v.optional(v.string()),
+    // Planner → Implementer → Reviewer: each report launches the next agent.
+    autoHandoff: v.optional(v.boolean()),
     updatedAt: v.number()
   }).index('by_workspaceId', ['workspaceId']),
 

@@ -11,9 +11,9 @@
  * Usage: pnpm worker --dir /path/to/project [--name "My laptop"]
  */
 import { createHash } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, readFileSync, statSync, readdirSync } from 'node:fs'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -29,6 +29,10 @@ const PROJECT_ROOT = '/project'
 const MAX_FILE_BYTES = 1_000_000
 const MAX_FILES = 4000
 const IGNORED_DIRS = new Set(['node_modules', '.git', '.nuxt', '.output', '.next', 'dist', 'build', '.turbo', '.cache', 'coverage', '.venv', '__pycache__'])
+// Installed dependencies are linked into check copies rather than copied.
+const DEPENDENCY_DIRS = new Set(['node_modules', '.venv', 'venv', 'vendor'])
+const CHECK_TIMEOUT_MS = 10 * 60_000
+const MAX_CHECK_OUTPUT = 20_000
 
 // ---------------------------------------------------------------- setup
 
@@ -174,32 +178,38 @@ async function importProject(workspaceId: Id<'workspaces'>) {
   }
 }
 
+/** Write the sandbox's changes (relative to the imported baseline) into a directory tree. */
+async function writeSandboxChanges(sandboxId: Id<'sandboxes'>, target: (sandboxPath: string) => string | null) {
+  const changes = await client.query(api.file.changes, { sandboxId })
+  let written = 0
+  let removed = 0
+  const skipped: string[] = []
+  for (const change of changes) {
+    const path = target(change.path)
+    if (!path) {
+      skipped.push(change.path)
+      continue
+    }
+    if (change.change === 'deleted') {
+      await rm(path, { force: true })
+      removed++
+    } else if (change.url) {
+      const res = await fetch(change.url)
+      if (!res.ok) throw new Error(`Download failed for ${change.path}`)
+      await mkdir(dirname(path), { recursive: true })
+      await writeFile(path, new Uint8Array(await res.arrayBuffer()))
+      written++
+    }
+  }
+  return { written, removed, skipped }
+}
+
 async function applyChanges(workspaceId: Id<'workspaces'>) {
   await client.mutation(api.workers.setApplyStatus, { workspaceId, status: 'applying' })
   try {
     const ws = await client.query(api.workspaces.get, { workspaceId })
     if (!ws) throw new Error('Workspace not found')
-    const changes = await client.query(api.file.changes, { sandboxId: ws.sandboxId })
-    let written = 0
-    let removed = 0
-    const skipped: string[] = []
-    for (const change of changes) {
-      const target = toProjectPath(change.path)
-      if (!target) {
-        skipped.push(change.path)
-        continue
-      }
-      if (change.change === 'deleted') {
-        await rm(target, { force: true })
-        removed++
-      } else if (change.url) {
-        const res = await fetch(change.url)
-        if (!res.ok) throw new Error(`Download failed for ${change.path}`)
-        await mkdir(dirname(target), { recursive: true })
-        await writeFile(target, new Uint8Array(await res.arrayBuffer()))
-        written++
-      }
-    }
+    const { written, removed, skipped } = await writeSandboxChanges(ws.sandboxId, toProjectPath)
     await client.mutation(api.file.acceptBaseline, { workspaceId })
     const message = `${written} written, ${removed} deleted${skipped.length ? `, ${skipped.length} outside ${PROJECT_ROOT} skipped` : ''}`
     await client.mutation(api.workers.setApplyStatus, { workspaceId, status: 'done', message })
@@ -208,6 +218,88 @@ async function applyChanges(workspaceId: Id<'workspaces'>) {
     log('Apply failed:', err)
     await client.mutation(api.workers.setApplyStatus, { workspaceId, status: 'error', message: String(err) })
   }
+}
+
+// ---------------------------------------------------------------- checks
+
+/** Directories of installed dependencies in the project, a few levels deep (monorepos). */
+function findDependencyDirs(root: string, depth = 3): string[] {
+  const found: string[] = []
+  const walk = (dir: string, level: number) => {
+    let entries
+    try {
+      entries = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue
+      const abs = join(dir, entry.name)
+      if (DEPENDENCY_DIRS.has(entry.name)) found.push(relative(root, abs))
+      else if (level < depth && !IGNORED_DIRS.has(entry.name) && !entry.name.startsWith('.')) walk(abs, level + 1)
+    }
+  }
+  walk(root, 0)
+  return found
+}
+
+/**
+ * A scratch copy of the project with the sandbox's changes applied, for running checks.
+ * The real project directory is never written to. Installed dependencies are symlinked in.
+ */
+async function prepareCheckCopy(workspaceId: Id<'workspaces'>, sandboxId: Id<'sandboxes'>) {
+  const dir = join(homedir(), '.mission-control', 'checks', workspaceId)
+  // fs.rm removes symlinks themselves, never what they point to.
+  await rm(dir, { recursive: true, force: true })
+  await mkdir(dir, { recursive: true })
+  for (const rel of listProjectFiles(projectDir)) {
+    if (rel.split('/').some(part => IGNORED_DIRS.has(part))) continue
+    const src = join(projectDir, rel)
+    try {
+      if (!statSync(src).isFile()) continue
+    } catch {
+      continue
+    }
+    await mkdir(dirname(join(dir, rel)), { recursive: true })
+    await copyFile(src, join(dir, rel))
+  }
+  for (const rel of findDependencyDirs(projectDir)) {
+    await mkdir(dirname(join(dir, rel)), { recursive: true })
+    await symlink(join(projectDir, rel), join(dir, rel), 'dir').catch(() => {})
+  }
+  await writeSandboxChanges(sandboxId, (sandboxPath) => {
+    if (!sandboxPath.startsWith(PROJECT_ROOT + '/')) return null
+    const abs = resolve(dir, sandboxPath.slice(PROJECT_ROOT.length + 1))
+    return abs.startsWith(dir + sep) ? abs : null
+  })
+  return dir
+}
+
+/** Run a configured check command in `cwd`. Output is interleaved and keeps the end when long. */
+function runCommand(command: string, cwd: string, signal: AbortSignal) {
+  return new Promise<{ exitCode: number, output: string, timedOut: boolean }>((resolvePromise) => {
+    const child = spawn('bash', ['-lc', command], { cwd, env: { ...process.env, CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
+    let output = ''
+    const append = (chunk: Buffer) => {
+      output += chunk.toString('utf8')
+      if (output.length > MAX_CHECK_OUTPUT * 2) output = output.slice(-MAX_CHECK_OUTPUT)
+    }
+    child.stdout.on('data', append)
+    child.stderr.on('data', append)
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      child.kill('SIGTERM')
+    }, CHECK_TIMEOUT_MS)
+    const onAbort = () => child.kill('SIGTERM')
+    signal.addEventListener('abort', onAbort, { once: true })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', onAbort)
+      const tail = output.length > MAX_CHECK_OUTPUT ? `…(earlier output trimmed)\n${output.slice(-MAX_CHECK_OUTPUT)}` : output
+      resolvePromise({ exitCode: code ?? 1, output: tail.trim(), timedOut })
+    })
+  })
 }
 
 // ---------------------------------------------------------------- agent runs
@@ -260,33 +352,66 @@ function formatExec(r: { stdout: string, stderr: string, exitCode: number, cwd: 
   return out.trim()
 }
 
+const MAX_REPORT_CHARS = 6000
+const MAX_PROJECT_INSTRUCTIONS_CHARS = 20_000
+const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max)}\n…(truncated)` : s)
+
 function buildPrompt(c: Claimed, instructions: string[]) {
   const m = c.mission!
+  const titles = new Map(c.tasks.map(t => [t._id, t.title]))
   const tasks = c.tasks.length
-    ? c.tasks.map(t => `- [${t.status}] (task_id: ${t._id}) ${t.title}${t.detail ? ` — ${t.detail}` : ''}`).join('\n')
+    ? c.tasks.map((t) => {
+        const after = t.dependsOn.map(d => titles.get(d)).filter(Boolean)
+        return `- [${t.status}] (task_id: ${t._id}) ${t.title}${t.detail ? ` — ${t.detail}` : ''}${after.length ? ` (after: ${after.join('; ')})` : ''}`
+      }).join('\n')
     : '(no tasks yet)'
+  const earlier = c.earlierReports.length
+    ? c.earlierReports.map(r => `### ${r.agentName} — ${new Date(r.endedAt).toISOString()}\n${clip(r.report, MAX_REPORT_CHARS)}`).join('\n\n')
+    : ''
   return [
     `# Mission: ${m.title}`,
     `## Objective\n${m.objective}`,
     m.instructions && `## Instructions\n${m.instructions}`,
     m.completionCriteria && `## Completion criteria\n${m.completionCriteria}`,
-    `## Tasks\n${tasks}`,
+    `## Tasks\nA task marked "after" should only start once those tasks are done.\n${tasks}`,
+    earlier && `## Reports from earlier runs on this mission\nBuild on this work rather than redoing it.\n\n${earlier}`,
     instructions.length ? `## Notes from the operator\n${instructions.join('\n\n')}` : '',
     'Begin.'
   ].filter(Boolean).join('\n\n')
 }
 
-function systemPrompt(c: Claimed) {
+/** The project's own agent instructions (CLAUDE.md, AGENTS.md) as they are in the sandbox. */
+async function projectInstructions(read: (path: string) => Promise<string | null>) {
+  const parts: string[] = []
+  for (const name of ['CLAUDE.md', 'AGENTS.md']) {
+    const text = await read(`${PROJECT_ROOT}/${name}`)
+    if (text?.trim()) parts.push(`### ${name}\n${clip(text.trim(), MAX_PROJECT_INSTRUCTIONS_CHARS)}`)
+  }
+  return parts.join('\n\n')
+}
+
+function systemPrompt(c: Claimed, projectNotes: string) {
+  const checks = c.workspace?.checks ?? []
   return `${c.config!.systemPrompt}
 
 You are running inside Mission Control, an operating environment where a human directs agents and reviews their work.
 Environment:
 - The project is checked out at ${PROJECT_ROOT} inside an isolated bash sandbox (a simulated bash with a virtual filesystem; common coreutils, grep, sed, awk, jq, find are available; there is no network, package manager, or compiler).
 - Use the "bash" tool for shell commands; the working directory persists between calls. Use write_file for whole-file writes.
-- Your changes stay in the sandbox. The human reviews them and decides whether to apply them to their real project.
+- Your changes stay in the sandbox. The human reviews them and decides whether to apply them to their real project.${checks.length
+  ? `
+- The project's checks can be run with run_check, on the human's machine against a copy of the project with your sandbox changes applied: ${checks.map(ch => `${ch.name} (\`${ch.command}\`)`).join(', ')}. Run the relevant ones before calling complete, and include the results in your report.`
+  : ''}
 - Keep the human informed with update_progress (one-line summaries of observable progress, not private reasoning).
 - When something needs the human's decision, call ask_user or request_approval and wait for the answer. Don't guess on product decisions.
-- When the mission's completion criteria are met (or you can go no further), call complete with a concise report: what changed, which files, how criteria are met, anything left open.`
+- When the mission's completion criteria are met (or you can go no further), call complete with a concise report: what changed, which files, how criteria are met, anything left open.${projectNotes
+  ? `
+
+## Project instructions
+The project's own instructions for agents follow. Follow them where they apply inside this sandbox.
+
+${projectNotes}`
+  : ''}`
 }
 
 async function runAgent(workerId: Id<'workers'>, runId: Id<'agentRuns'>) {
@@ -324,6 +449,9 @@ async function runAgent(workerId: Id<'workers'>, runId: Id<'agentRuns'>) {
     )
     return answered!
   }
+
+  const checks = ws.checks ?? []
+  const checkNames = checks.map(ch => ch.name)
 
   const os = createSdkMcpServer({
     name: 'os',
@@ -412,11 +540,37 @@ async function runAgent(workerId: Id<'workers'>, runId: Id<'agentRuns'>) {
       tool('complete', 'Submit the completion report for this mission. Call once, at the end.', { report: z.string() }, async ({ report }) => {
         await client.mutation(api.agents.submitReport, { runId, report })
         return text('Report submitted. Stop now.')
-      })
+      }),
+      ...(checkNames.length
+        ? [tool(
+            'run_check',
+            `Run one of the project's checks (tests, builds, linters) against your sandbox changes and get its output: ${checks.map(ch => `${ch.name}: ${ch.command}`).join('; ')}.`,
+            { name: z.enum(checkNames as [string, ...string[]]) },
+            async ({ name }) => {
+              const check = checks.find(ch => ch.name === name)!
+              if (check.askFirst) {
+                const r = await askInbox({
+                  kind: 'approval',
+                  title: `Run ${check.name}: ${check.command}`,
+                  body: 'Runs on your machine in a scratch copy of the project with the sandbox changes applied, so the code the agent wrote will execute. Your project directory is not changed.',
+                  toolName: 'run_check',
+                  toolInput: check.command
+                })
+                if (r.status !== 'approved') return text(`The operator declined to run ${check.name}. ${r.response ?? ''}`)
+              }
+              await event('tool_call', `Check: ${check.name}`, check.command, 'run_check')
+              const cwd = await prepareCheckCopy(ws._id, ws.sandboxId)
+              const r = await runCommand(check.command, cwd, abort.signal)
+              const status = r.timedOut ? `timed out after ${CHECK_TIMEOUT_MS / 60_000} minutes` : `exited ${r.exitCode}`
+              await event('tool_result', `${check.name} ${r.exitCode === 0 && !r.timedOut ? 'passed' : status}`, r.output, 'run_check')
+              return text(`$ ${check.command}\n${r.output}\n[${status}]`)
+            }
+          )]
+        : [])
     ]
   })
 
-  const toolNames = ['bash', 'write_file', 'read_file', 'delete_path', 'list_changes', 'update_progress', 'set_task_status', 'propose_plan', 'ask_user', 'request_approval', 'complete']
+  const toolNames = ['bash', 'write_file', 'read_file', 'delete_path', 'list_changes', 'update_progress', 'set_task_status', 'propose_plan', 'ask_user', 'request_approval', 'complete', ...(checkNames.length ? ['run_check'] : [])]
   const gated = new Set(config.approvalTools)
   const canUseTool: CanUseTool = async (toolName, input) => {
     const short = toolName.replace(/^mcp__os__/, '')
@@ -459,6 +613,11 @@ async function runAgent(workerId: Id<'workers'>, runId: Id<'agentRuns'>) {
     busy = true
   })
 
+  const projectNotes = await projectInstructions(async (path) => {
+    const r = await exec(`cat -- '${path}' 2>/dev/null`)
+    return r.exitCode === 0 ? r.stdout : null
+  })
+
   const runDir = join(homedir(), '.mission-control', 'runs', runId)
   await mkdir(runDir, { recursive: true })
 
@@ -471,7 +630,7 @@ async function runAgent(workerId: Id<'workers'>, runId: Id<'agentRuns'>) {
         abortController: abort,
         cwd: runDir,
         model: config.model,
-        systemPrompt: systemPrompt(c),
+        systemPrompt: systemPrompt(c, projectNotes),
         tools: [],
         mcpServers: { os },
         canUseTool,

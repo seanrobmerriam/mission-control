@@ -2,6 +2,7 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import { mutation, query } from './_generated/server'
 import { DEFAULT_AGENTS } from './defaults'
+import { projectCheck } from './schema'
 
 export const list = query({
   args: {},
@@ -79,6 +80,19 @@ export const requestApply = mutation({
       title: 'Requested: apply sandbox changes to project directory',
       at: Date.now()
     })
+    return null
+  }
+})
+
+/** The checks (tests, builds, linters) agents may run on the worker's machine. */
+export const setChecks = mutation({
+  args: { workspaceId: v.id('workspaces'), checks: v.array(projectCheck) },
+  handler: async (ctx, { workspaceId, checks }) => {
+    const seen = new Set<string>()
+    const clean = checks
+      .map(c => ({ name: c.name.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-'), command: c.command.trim(), askFirst: c.askFirst }))
+      .filter(c => c.name && c.command && !seen.has(c.name) && seen.add(c.name))
+    await ctx.db.patch(workspaceId, { checks: clean })
     return null
   }
 })

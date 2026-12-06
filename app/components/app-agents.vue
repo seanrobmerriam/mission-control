@@ -19,17 +19,25 @@ const tab = computed({
   set: v => desktop.setProps(props.windowId, { tab: v })
 })
 
-const TOOLS = ['bash', 'write_file', 'read_file', 'delete_path', 'list_changes', 'update_progress', 'set_task_status', 'propose_plan', 'ask_user', 'request_approval', 'complete']
+const TOOLS = ['bash', 'write_file', 'read_file', 'delete_path', 'list_changes', 'update_progress', 'set_task_status', 'propose_plan', 'ask_user', 'request_approval', 'complete', 'run_check']
 const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2']
 
+type Role = NonNullable<Doc<'agentConfigs'>['role']>
+const ROLES = [
+  { label: 'None', value: 'none' },
+  { label: 'Planner', value: 'planner' },
+  { label: 'Implementer', value: 'implementer' },
+  { label: 'Reviewer', value: 'reviewer' }
+]
+
 const editing = ref<Id<'agentConfigs'> | 'new' | null>(null)
-const form = reactive({ name: '', description: '', icon: 'i-lucide-bot', model: MODELS[0]!, systemPrompt: '', approvalTools: [] as string[], maxTurns: 80 })
+const form = reactive({ name: '', description: '', icon: 'i-lucide-bot', model: MODELS[0]!, systemPrompt: '', approvalTools: [] as string[], maxTurns: 80, role: 'none' as Role | 'none' })
 
 function edit(c?: Doc<'agentConfigs'>) {
   editing.value = c?._id ?? 'new'
   Object.assign(form, c
-    ? { name: c.name, description: c.description, icon: c.icon, model: c.model, systemPrompt: c.systemPrompt, approvalTools: [...c.approvalTools], maxTurns: c.maxTurns }
-    : { name: '', description: '', icon: 'i-lucide-bot', model: MODELS[0], systemPrompt: '', approvalTools: [], maxTurns: 80 })
+    ? { name: c.name, description: c.description, icon: c.icon, model: c.model, systemPrompt: c.systemPrompt, approvalTools: [...c.approvalTools], maxTurns: c.maxTurns, role: c.role ?? 'none' }
+    : { name: '', description: '', icon: 'i-lucide-bot', model: MODELS[0], systemPrompt: '', approvalTools: [], maxTurns: 80, role: 'none' })
 }
 
 async function save() {
@@ -38,6 +46,7 @@ async function save() {
     workspaceId: workspaceId.value,
     agentConfigId: editing.value === 'new' ? undefined : editing.value ?? undefined,
     ...form,
+    role: form.role === 'none' ? undefined : form.role,
     maxTurns: Number(form.maxTurns) || 80
   })
   editing.value = null
@@ -212,12 +221,24 @@ const columns = ['Agent', 'Mission', 'Status', 'Current task', 'Usage', 'Updated
               />
             </UFormField>
           </div>
-          <UFormField label="Description">
-            <UInput
-              v-model="form.description"
-              class="w-full"
-            />
-          </UFormField>
+          <div class="grid grid-cols-[1fr_10rem] gap-3">
+            <UFormField label="Description">
+              <UInput
+                v-model="form.description"
+                class="w-full"
+              />
+            </UFormField>
+            <UFormField
+              label="Role"
+              help="A reviewer's report is kept as review findings."
+            >
+              <USelect
+                v-model="form.role"
+                :items="ROLES"
+                class="w-full"
+              />
+            </UFormField>
+          </div>
           <UFormField
             label="Role & instructions"
             help="Added to the system prompt. The sandbox, inbox and reporting conventions are always included."

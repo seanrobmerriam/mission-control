@@ -46,7 +46,8 @@ export const update = mutation({
     objective: v.optional(v.string()),
     instructions: v.optional(v.string()),
     completionCriteria: v.optional(v.string()),
-    status: v.optional(missionStatus)
+    status: v.optional(missionStatus),
+    autoHandoff: v.optional(v.boolean())
   },
   handler: async (ctx, { missionId, ...patch }) => {
     const mission = await ctx.db.get(missionId)
@@ -62,6 +63,30 @@ export const update = mutation({
       })
     }
     return null
+  }
+})
+
+/**
+ * Accept a mission's result: mark it completed and, when a worker is connected,
+ * ask it to write the sandbox's changes to the project directory.
+ */
+export const accept = mutation({
+  args: { missionId: v.id('missions') },
+  handler: async (ctx, { missionId }) => {
+    const mission = await ctx.db.get(missionId)
+    if (!mission) throw new Error('Mission not found')
+    const ws = await ctx.db.get(mission.workspaceId)
+    const apply = !!ws?.workerId
+    await touchMission(ctx, missionId, { status: 'completed' })
+    if (apply) await ctx.db.patch(mission.workspaceId, { applyStatus: 'requested', applyMessage: undefined })
+    await logEvent(ctx, {
+      workspaceId: mission.workspaceId,
+      missionId,
+      kind: 'decision',
+      title: `Mission accepted: ${mission.title}`,
+      body: apply ? `Applying sandbox changes to ${ws!.projectPath ?? 'the project directory'}.` : 'No worker connected: changes stay in the sandbox until applied from Files.'
+    })
+    return { applying: apply }
   }
 })
 
