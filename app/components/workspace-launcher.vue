@@ -8,6 +8,7 @@ const { workspaceId, workspaces, select } = useWorkspace()
 const desktop = useDesktop()
 const tour = useGuidedTour()
 const { demo } = useDemo()
+const colorMode = useColorMode()
 const searchTerm = ref('')
 
 const { data: missions } = useConvexQuery(api.missions.list, () => ({ workspaceId: open.value ? workspaceId.value : undefined }))
@@ -39,7 +40,10 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
       items: [
         { label: 'Create mission…', icon: 'i-lucide-plus', onSelect: act(() => desktop.open('missions', { new: '1' })) },
         { label: 'New terminal', icon: 'i-lucide-square-terminal', onSelect: act(() => desktop.open('terminal', { n: String(Date.now()) })) },
-        { label: 'Take the tour', icon: 'i-lucide-circle-help', onSelect: act(() => tour.start()) }
+        { label: 'Take the tour', icon: 'i-lucide-circle-help', onSelect: act(() => tour.start()) },
+        colorMode.value === 'dark'
+          ? { label: 'Switch to light mode', icon: 'i-lucide-sun', onSelect: act(() => (colorMode.preference = 'light')) }
+          : { label: 'Switch to dark mode', icon: 'i-lucide-moon', onSelect: act(() => (colorMode.preference = 'dark')) }
       ]
     },
     {

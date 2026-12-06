@@ -24,9 +24,13 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css', '@wterm/vue/css'],
 
+  // Light by default; the taskbar toggle switches to dark and remembers the choice.
+  colorMode: {
+    preference: 'light',
+    fallback: 'light'
+  },
+
   ui: {
-    // Light theme only: without color mode, a saved "dark" preference can't add the .dark class.
-    colorMode: false,
     theme: {
       colors: ['primary', 'secondary', 'accent', 'info', 'success', 'warning', 'error']
     },
