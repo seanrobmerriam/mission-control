@@ -1,0 +1,101 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@source "../../components";
+
+/* Convex brand palette (convex.dev): yellow, red, purple on light tan. */
+@theme static {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-convex-50: #FDF8EC;
+  --color-convex-100: #FAEECF;
+  --color-convex-200: #F5DC9E;
+  --color-convex-300: #F0C968;
+  --color-convex-400: #EDBC4F;
+  --color-convex-500: #EAB241;
+  --color-convex-600: #D0951F;
+  --color-convex-700: #A87418;
+  --color-convex-800: #855B17;
+  --color-convex-900: #6C4A16;
+  --color-convex-950: #3E2808;
+
+  --color-ember-50: #FDF3F1;
+  --color-ember-100: #FBE4E0;
+  --color-ember-200: #F7CCC5;
+  --color-ember-300: #F0A89C;
+  --color-ember-400: #E67766;
+  --color-ember-500: #D9483A;
+  --color-ember-600: #C23A2D;
+  --color-ember-700: #A12F25;
+  --color-ember-800: #852A23;
+  --color-ember-900: #6E2722;
+  --color-ember-950: #3C100D;
+
+  --color-plum-50: #FBF4F9;
+  --color-plum-100: #F6E7F2;
+  --color-plum-200: #EDCFE6;
+  --color-plum-300: #DFAAD3;
+  --color-plum-400: #C979B6;
+  --color-plum-500: #A85196;
+  --color-plum-600: #8B3A7A;
+  --color-plum-700: #732F64;
+  --color-plum-800: #5F2953;
+  --color-plum-900: #4F2546;
+  --color-plum-950: #2F0F28;
+
+  /* Warm neutrals matched to the Convex tan and dark brown */
+  --color-sand-50: #FBF8F2;
+  --color-sand-100: #F5EEE1;
+  --color-sand-200: #EAE0CD;
+  --color-sand-300: #D9CBB2;
+  --color-sand-400: #B5A58A;
+  --color-sand-500: #8F8069;
+  --color-sand-600: #6F624F;
+  --color-sand-700: #564B3D;
+  --color-sand-800: #3D3430;
+  --color-sand-900: #2A2221;
+  --color-sand-950: #1A1514;
+
+  --color-desktop: #F3EBDC;
+}
+
+:root {
+  --ui-primary: var(--ui-color-primary-500);
+  --ui-bg: #FBF8F2;
+  --ui-bg-muted: #F5EEE1;
+  --ui-bg-elevated: #F1E8D8;
+  --ui-bg-accented: #E8DDC8;
+  --ui-border: #DDD0B8;
+  --ui-border-muted: #E8DDC8;
+  --ui-border-accented: #CBBB9E;
+  --ui-text: #3D3430;
+  --ui-text-highlighted: #2A2221;
+  --ui-text-muted: #6F624F;
+  --ui-text-dimmed: #7E705B;
+}
+
+html, body, #__nuxt {
+  height: 100%;
+  overflow: hidden;
+}
+
+@utility desktop-wallpaper {
+  background: var(--color-desktop);
+}
+
+@utility prose-pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/*
+ * Icons: black strokes, slightly larger. Lives in the base layer so an
+ * explicit utility on an icon (a status color like text-warning) still wins.
+ */
+@layer base {
+  .iconify {
+    color: #000;
+    scale: 1.15;
+  }
+}
