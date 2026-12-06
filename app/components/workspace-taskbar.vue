@@ -7,6 +7,11 @@ const emit = defineEmits<{ launcher: [] }>()
 const { workspaceId, workspace, workspaces, select } = useWorkspace()
 const desktop = useDesktop()
 const tour = useGuidedTour()
+const colorMode = useColorMode()
+const isDark = computed(() => colorMode.value === 'dark')
+function toggleDark() {
+  colorMode.preference = isDark.value ? 'light' : 'dark'
+}
 const now = useNow(1000)
 
 const { data: runs } = useConvexQuery(api.agents.listRuns, () => ({ workspaceId: workspaceId.value }))
@@ -135,6 +140,17 @@ function openNotification(n: NonNullable<typeof notifications.value>[number]) {
         >
           {{ formatCost(usage) }}
         </UButton>
+      </UTooltip>
+
+      <UTooltip :text="isDark ? 'Switch to light mode' : 'Switch to dark mode'">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          :icon="isDark ? 'i-lucide-sun' : 'i-lucide-moon'"
+          :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
+          @click="toggleDark"
+        />
       </UTooltip>
 
       <UTooltip text="Take the tour">
