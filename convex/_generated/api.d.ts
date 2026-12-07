@@ -24,6 +24,7 @@ import type * as missions from "../missions.js";
 import type * as notifications from "../notifications.js";
 import type * as run from "../run.js";
 import type * as sandbox from "../sandbox.js";
+import type * as schedules from "../schedules.js";
 import type * as session from "../session.js";
 import type * as workers from "../workers.js";
 import type * as workspaces from "../workspaces.js";
@@ -51,6 +52,7 @@ declare const fullApi: ApiFromModules<{
   notifications: typeof notifications;
   run: typeof run;
   sandbox: typeof sandbox;
+  schedules: typeof schedules;
   session: typeof session;
   workers: typeof workers;
   workspaces: typeof workspaces;
@@ -82,4 +84,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  crons: import("@convex-dev/crons/_generated/component.js").ComponentApi<"crons">;
+};

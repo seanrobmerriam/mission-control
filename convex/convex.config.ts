@@ -1,5 +1,6 @@
 import { defineApp } from 'convex/server'
 import { v } from 'convex/values'
+import crons from '@convex-dev/crons/convex.config.js'
 
 const app = defineApp({
   env: {
@@ -7,5 +8,8 @@ const app = defineApp({
     DEMO_MODE: v.optional(v.string())
   }
 })
+
+// Runtime-registered cron jobs, for recurring missions.
+app.use(crons)
 
 export default app
