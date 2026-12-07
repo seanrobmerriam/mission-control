@@ -23,6 +23,7 @@ const removeTask = useConvexMutation(api.missions.removeTask)
 const launch = useConvexMutation(api.agents.launch)
 const sendInstruction = useConvexMutation(api.agents.sendInstruction)
 const { demo } = useDemo()
+const scheduleCard = ref<{ open: () => void } | null>(null)
 
 function select(id: string) {
   desktop.setProps(props.windowId, { missionId: id, new: '' })
@@ -152,6 +153,12 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
               variant="subtle"
               size="xs"
             >{{ MISSION_STATUS[m.status]?.label }}</UBadge>
+            <UIcon
+              v-if="m.schedule"
+              name="i-lucide-repeat"
+              class="size-3.5 text-primary"
+              aria-label="Repeats"
+            />
             <span class="text-xs text-dimmed">{{ timeAgo(m.updatedAt, now) }}</span>
           </span>
         </button>
@@ -206,6 +213,7 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
           <UDropdownMenu
             :items="[[
               { label: 'Activity for this mission', icon: 'i-lucide-activity', onSelect: () => desktop.open('activity', { missionId: detail!.mission._id }) },
+              ...(!detail.mission.recurringFrom && !demo ? [{ label: detail.mission.schedule ? 'Change schedule…' : 'Repeat…', icon: 'i-lucide-repeat', onSelect: () => scheduleCard?.open() }] : []),
               { label: 'Mark completed', icon: 'i-lucide-check', onSelect: accept },
               { label: 'Archive', icon: 'i-lucide-archive', onSelect: () => updateMission.mutate({ missionId: detail!.mission._id, status: 'archived' }) }
             ]]"
@@ -246,6 +254,15 @@ watch(() => detail.value?.mission.title, t => desktop.setTitle(props.windowId, t
             </p>
           </div>
         </div>
+
+        <MissionSchedule
+          ref="scheduleCard"
+          :mission="detail.mission"
+          :configs="configs ?? []"
+          :has-tasks="detail.tasks.length > 0"
+          @select="select"
+          @run-started="runId => desktop.open('agent-run', { runId })"
+        />
 
         <!-- Review -->
         <section

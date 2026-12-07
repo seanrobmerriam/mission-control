@@ -21,6 +21,20 @@ export const missionStatus = v.union(
   v.literal('archived')
 )
 
+export const missionSchedule = v.object({
+  // Standard 5-field cron spec, read in `tz` (an IANA time zone such as "Europe/London").
+  cronspec: v.string(),
+  tz: v.string(),
+  // How the UI describes it, e.g. "Every Monday at 09:00".
+  label: v.string(),
+  agentConfigId: v.id('agentConfigs'),
+  // The job registered with the crons component.
+  cronId: v.string(),
+  lastRunAt: v.optional(v.number()),
+  // What happened on the last tick when it didn't start a run, e.g. the previous copy was still open.
+  lastSkipped: v.optional(v.string())
+})
+
 export const taskStatus = v.union(
   v.literal('todo'),
   v.literal('in_progress'),
@@ -163,8 +177,13 @@ export default defineSchema({
     review: v.optional(v.string()),
     // Planner → Implementer → Reviewer: each report launches the next agent.
     autoHandoff: v.optional(v.boolean()),
+    // Recurring missions: on each tick a copy of this mission is created and `agentConfigId` launched on it.
+    schedule: v.optional(missionSchedule),
+    // Set on those copies: the recurring mission they came from.
+    recurringFrom: v.optional(v.id('missions')),
     updatedAt: v.number()
-  }).index('by_workspaceId', ['workspaceId']),
+  }).index('by_workspaceId', ['workspaceId'])
+    .index('by_recurringFrom', ['recurringFrom']),
 
   tasks: defineTable({
     missionId: v.id('missions'),

@@ -96,7 +96,7 @@ export const launch = mutation({
 })
 
 /** Queue a run of `config` on `mission`. Shared by the Launch button and automatic hand-off. */
-async function launchRun(ctx: MutationCtx, mission: Doc<'missions'>, config: Doc<'agentConfigs'>, note?: string, launchedBy?: string) {
+export async function launchRun(ctx: MutationCtx, mission: Doc<'missions'>, config: Doc<'agentConfigs'>, note?: string, launchedBy?: string) {
   assertNotDemo('Running agents')
   const missionId = mission._id
   const agentConfigId = config._id

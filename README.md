@@ -40,6 +40,14 @@ In **Settings → Checks** you can name commands such as `test` → `pnpm test`.
 
 A check runs on the worker's machine in a scratch copy of the project, at `~/.mission-control/checks/<workspace>`, with the sandbox changes applied and installed dependencies linked in. Your project directory isn't changed. The code the agent wrote does execute, though, so by default each run asks for your approval in the Inbox first. You can turn that off per check.
 
+### Recurring missions
+
+Choose **Repeat…** from a mission's menu to run it on a schedule: every few hours, every day, every weekday, every week, or a custom cron expression. Times are in your browser's time zone, including its daylight saving changes.
+
+Each time the schedule runs, Mission Control creates a copy of the mission with its tasks reset, and launches the agent you picked on the copy. With **Hand off automatically** on, the other agents follow as usual. Every occurrence keeps its own report, review and history, and the original mission lists recent occurrences. If the previous occurrence is still open, for example waiting for your review, that run is skipped and you get a notification. **Run now** starts an occurrence straight away.
+
+Schedules are registered at runtime with the [Convex crons component](https://www.convex.dev/components/crons). Archiving the original mission stops its schedule.
+
 ## Apps
 
 The dock holds Mission Control, Agents, Files, Terminal, Inbox and Activity. **All Apps** opens the Applications folder, which also has Settings and the App Store, a catalog of apps planned for later. Press <kbd>⌘K</kbd> for the launcher.
@@ -78,7 +86,7 @@ Create a workspace in the app, choose the worker as its project directory, and y
 
 The app has no sign-in. Anyone who can reach a deployment can see and change everything in it, and could use any worker connected to it. A public deployment should therefore run in **demo mode**, which turns off everything that needs a worker. In demo mode:
 
-- The server refuses to register or connect workers, run, resume or instruct agents, import projects, write changes to disk, or run checks.
+- The server refuses to register or connect workers, run, resume or instruct agents, import projects, write changes to disk, run checks, or schedule recurring missions.
 - The first visit to an empty demo deployment creates a sample `billing-app` workspace. It has a mission in review with a full Planner → Implementer → Reviewer history, answered Inbox items and two changed files to look at. This sample workspace can't be deleted.
 - Every night at 08:00 UTC a cron job resets the demo. It removes every workspace, including any that visitors created, and puts back a fresh sample workspace in the same transaction, so nobody sees an empty desktop. To reset it by hand, run `npx convex run demo:reset` against the demo deployment.
 - The UI shows a **Demo** button in place of the worker status, explains that agents run locally, and disables the controls that need a worker.

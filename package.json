@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.337",
+    "@convex-dev/crons": "^0.2.4",
     "@iconify-json/lucide": "^1.2.161",
     "@iconify-json/simple-icons": "^1.2.104",
     "@nuxt/ui": "^4.13.1",
@@ -25,6 +26,7 @@
     "convex": "^1.51.1",
     "convex-nuxt": "0.1.5",
     "convex-vue": "^0.1.5",
+    "cron-parser": "^4.9.0",
     "diff": "^9.0.0",
     "driver.js": "^1.14.0",
     "just-bash": "^3.6.2",

@@ -2,6 +2,7 @@ import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import { missionStatus, taskStatus } from './schema'
 import { logEvent, touchMission } from './lib'
+import { stopSchedule } from './schedules'
 
 export const list = query({
   args: { workspaceId: v.optional(v.id('workspaces')) },
@@ -54,6 +55,7 @@ export const update = mutation({
     if (!mission) throw new Error('Mission not found')
     const clean = Object.fromEntries(Object.entries(patch).filter(([, val]) => val !== undefined))
     await touchMission(ctx, missionId, clean)
+    if (patch.status === 'archived') await stopSchedule(ctx, mission)
     if (patch.status && patch.status !== mission.status) {
       await logEvent(ctx, {
         workspaceId: mission.workspaceId,
