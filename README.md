@@ -80,6 +80,7 @@ The app has no sign-in. Anyone who can reach a deployment can see and change eve
 
 - The server refuses to register or connect workers, run, resume or instruct agents, import projects, write changes to disk, or run checks.
 - The first visit to an empty demo deployment creates a sample `billing-app` workspace. It has a mission in review with a full Planner → Implementer → Reviewer history, answered Inbox items and two changed files to look at. This sample workspace can't be deleted.
+- Every night at 08:00 UTC a cron job resets the demo. It removes every workspace, including any that visitors created, and puts back a fresh sample workspace in the same transaction, so nobody sees an empty desktop. To reset it by hand, run `npx convex run demo:reset` against the demo deployment.
 - The UI shows a **Demo** button in place of the worker status, explains that agents run locally, and disables the controls that need a worker.
 
 To set up a demo:
@@ -107,7 +108,7 @@ To try the sample workspace on a development deployment, run `npx convex run dem
 | `app/components/workspace-*.vue` | Desktop chrome: taskbar, dock, window frame, launcher and onboarding. |
 | `app/composables/` | Window manager and layout persistence, the current workspace, the guided tour and demo mode. |
 | `app/utils/apps.ts` | The app registry: titles, icons, window sizes and dock placement. |
-| `convex/` | Backend: schema, missions, agents, Inbox, events, sandbox files, terminal (`exec.ts`) and the demo seed. |
+| `convex/` | Backend: schema, missions, agents, Inbox, events, sandbox files, terminal (`exec.ts`), and the demo seed and its nightly reset (`demo.ts`, `crons.ts`). |
 | `worker/index.ts` | The local worker: imports projects, runs agents with the Claude Agent SDK, writes changes and runs checks. |
 
 ## Scripts

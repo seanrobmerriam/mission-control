@@ -10,6 +10,7 @@
 
 import type * as agents from "../agents.js";
 import type * as cleanup from "../cleanup.js";
+import type * as crons from "../crons.js";
 import type * as defaults from "../defaults.js";
 import type * as demo from "../demo.js";
 import type * as events from "../events.js";
@@ -36,6 +37,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   agents: typeof agents;
   cleanup: typeof cleanup;
+  crons: typeof crons;
   defaults: typeof defaults;
   demo: typeof demo;
   events: typeof events;
