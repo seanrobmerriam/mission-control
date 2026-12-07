@@ -7,6 +7,7 @@ const emit = defineEmits<{ launcher: [] }>()
 const { workspaceId, workspace, workspaces, select } = useWorkspace()
 const desktop = useDesktop()
 const tour = useGuidedTour()
+const { demo } = useDemo()
 const colorMode = useColorMode()
 const isDark = computed(() => colorMode.value === 'dark')
 function toggleDark() {
@@ -16,7 +17,9 @@ const now = useNow(1000)
 
 const { data: runs } = useConvexQuery(api.agents.listRuns, () => ({ workspaceId: workspaceId.value }))
 const { data: pending } = useConvexQuery(api.inbox.list, () => ({ workspaceId: workspaceId.value, pendingOnly: true }))
-const { data: worker } = useConvexQuery(api.workers.get, () => ({ workerId: workspace.value?.workerId }))
+const { data: workerResult } = useConvexQuery(api.workers.get, () => ({ workerId: workspace.value?.workerId }))
+// The query keeps its last result when the workspace has no worker, so check it's this workspace's.
+const worker = computed(() => (workerResult.value && workerResult.value._id === workspace.value?.workerId ? workerResult.value : null))
 const { data: notifications } = useConvexQuery(api.notifications.unread, () => ({ workspaceId: workspaceId.value }))
 const markRead = useConvexMutation(api.notifications.markRead)
 const markAllRead = useConvexMutation(api.notifications.markAllRead)
@@ -116,7 +119,34 @@ function openNotification(n: NonNullable<typeof notifications.value>[number]) {
         </UButton>
       </UTooltip>
 
-      <UTooltip :text="worker ? `${worker.name} · ${workerOnline ? 'online' : `last seen ${timeAgo(worker.lastSeenAt, now)}`}` : 'No worker connected'">
+      <UPopover
+        v-if="demo"
+        :content="{ align: 'end' }"
+      >
+        <UButton
+          color="neutral"
+          variant="soft"
+          size="sm"
+          icon="i-lucide-flask-conical"
+          data-tour="worker-status"
+        >
+          Demo
+        </UButton>
+        <template #content>
+          <div class="w-72 space-y-1.5 p-3 text-sm">
+            <p class="font-medium text-highlighted">
+              This is a demo
+            </p>
+            <p class="text-muted">
+              Look around freely: missions, the Inbox, file changes and the terminal sandbox all work. {{ DEMO_AGENTS_NOTE }}
+            </p>
+          </div>
+        </template>
+      </UPopover>
+      <UTooltip
+        v-else
+        :text="worker ? `${worker.name} · ${workerOnline ? 'online' : `last seen ${timeAgo(worker.lastSeenAt, now)}`}` : 'No worker connected'"
+      >
         <UButton
           color="neutral"
           variant="ghost"

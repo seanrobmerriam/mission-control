@@ -1,8 +1,9 @@
-import { v } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api'
 import { mutation, query } from './_generated/server'
 import { DEFAULT_AGENTS } from './defaults'
 import { projectCheck } from './schema'
+import { assertNotDemo, isDemo } from './lib'
 
 export const list = query({
   args: {},
@@ -47,6 +48,7 @@ export const rename = mutation({
 export const connectWorker = mutation({
   args: { workspaceId: v.id('workspaces'), workerId: v.id('workers') },
   handler: async (ctx, { workspaceId, workerId }) => {
+    assertNotDemo('Connecting a worker')
     const worker = await ctx.db.get(workerId)
     if (!worker) throw new Error('Worker not found')
     await ctx.db.patch(workspaceId, {
@@ -62,6 +64,7 @@ export const connectWorker = mutation({
 export const requestImport = mutation({
   args: { workspaceId: v.id('workspaces') },
   handler: async (ctx, { workspaceId }) => {
+    assertNotDemo('Importing a project')
     await ctx.db.patch(workspaceId, { importStatus: 'requested', importError: undefined })
     return null
   }
@@ -71,6 +74,7 @@ export const requestImport = mutation({
 export const requestApply = mutation({
   args: { workspaceId: v.id('workspaces') },
   handler: async (ctx, { workspaceId }) => {
+    assertNotDemo('Writing changes to a project directory')
     const ws = await ctx.db.get(workspaceId)
     if (!ws?.workerId) throw new Error('No worker connected to this workspace')
     await ctx.db.patch(workspaceId, { applyStatus: 'requested', applyMessage: undefined })
@@ -88,6 +92,7 @@ export const requestApply = mutation({
 export const setChecks = mutation({
   args: { workspaceId: v.id('workspaces'), checks: v.array(projectCheck) },
   handler: async (ctx, { workspaceId, checks }) => {
+    assertNotDemo('Running checks')
     const seen = new Set<string>()
     const clean = checks
       .map(c => ({ name: c.name.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-'), command: c.command.trim(), askFirst: c.askFirst }))
@@ -102,6 +107,7 @@ export const remove = mutation({
   handler: async (ctx, { workspaceId }) => {
     const ws = await ctx.db.get(workspaceId)
     if (!ws) return null
+    if (ws.demo && isDemo()) throw new ConvexError('The sample workspace can\'t be deleted in this demo.')
     await ctx.scheduler.runAfter(0, internal.sandbox.remove, { sandboxId: ws.sandboxId })
     await ctx.scheduler.runAfter(0, internal.cleanup.workspace, { workspaceId })
     await ctx.db.delete(workspaceId)

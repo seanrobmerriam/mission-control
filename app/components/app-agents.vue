@@ -13,6 +13,7 @@ const { data: configs } = useConvexQuery(api.agents.listConfigs, () => ({ worksp
 const saveConfig = useConvexMutation(api.agents.saveConfig)
 const removeConfig = useConvexMutation(api.agents.removeConfig)
 const control = useConvexMutation(api.agents.control)
+const { demo } = useDemo()
 
 const tab = computed({
   get: () => props.tab ?? 'runs',
@@ -139,7 +140,7 @@ const columns = ['Agent', 'Mission', 'Status', 'Current task', 'Usage', 'Updated
                 @click="control.mutate({ runId: r._id, action: 'pause' })"
               />
               <UButton
-                v-if="['paused', 'interrupted', 'failed'].includes(r.status)"
+                v-if="!demo && ['paused', 'interrupted', 'failed'].includes(r.status)"
                 size="xs"
                 color="neutral"
                 variant="ghost"

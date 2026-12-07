@@ -14,6 +14,7 @@ const { data: events } = useConvexQuery(api.events.list, () => ({ runId: runId.v
 const { data: changes } = useConvexQuery(api.file.changes, () => ({ sandboxId: workspace.value?.sandboxId }))
 const control = useConvexMutation(api.agents.control)
 const sendInstruction = useConvexMutation(api.agents.sendInstruction)
+const { demo } = useDemo()
 
 const run = computed(() => data.value?.run)
 const status = computed(() => (run.value ? RUN_STATUS[run.value.status] : undefined))
@@ -107,7 +108,7 @@ watch(() => data.value, (d) => {
             Pause
           </UButton>
           <UButton
-            v-if="['paused', 'interrupted', 'failed', 'completed'].includes(run.status)"
+            v-if="!demo && ['paused', 'interrupted', 'failed', 'completed'].includes(run.status)"
             size="sm"
             icon="i-lucide-play"
             @click="control.mutate({ runId: run._id, action: 'resume' })"
@@ -238,7 +239,17 @@ watch(() => data.value, (d) => {
     </div>
 
     <!-- Send instructions -->
-    <footer class="flex gap-2 border-t border-default p-2">
+    <footer
+      v-if="demo"
+      class="flex items-center gap-2 border-t border-default p-2 text-xs text-muted"
+    >
+      <UIcon name="i-lucide-flask-conical" />
+      {{ DEMO_AGENTS_NOTE }}
+    </footer>
+    <footer
+      v-else
+      class="flex gap-2 border-t border-default p-2"
+    >
       <UInput
         v-model="instruction"
         :placeholder="live ? 'Send an instruction to the running agent…' : 'Send an instruction (resumes the agent)…'"

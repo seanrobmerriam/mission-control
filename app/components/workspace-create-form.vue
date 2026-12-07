@@ -8,6 +8,7 @@ const { select } = useWorkspace()
 const now = useNow()
 const { data: workers } = useConvexQuery(api.workers.list, {})
 const create = useConvexMutation(api.workspaces.create)
+const { demo } = useDemo()
 
 const name = ref('')
 const workerId = ref<Id<'workers'> | undefined>()
@@ -53,6 +54,7 @@ async function submit() {
       />
     </UFormField>
     <div
+      v-if="!demo"
       class="space-y-4"
       data-tour="workspace-worker"
     >

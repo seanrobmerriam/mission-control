@@ -3,7 +3,7 @@ import { mutation, query } from './_generated/server'
 import type { MutationCtx } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
 import { agentRole, runStatus } from './schema'
-import { logEvent, notify, touchMission } from './lib'
+import { assertNotDemo, logEvent, notify, touchMission } from './lib'
 
 const ACTIVE: Doc<'agentRuns'>['status'][] = ['queued', 'running', 'waiting']
 
@@ -97,6 +97,7 @@ export const launch = mutation({
 
 /** Queue a run of `config` on `mission`. Shared by the Launch button and automatic hand-off. */
 async function launchRun(ctx: MutationCtx, mission: Doc<'missions'>, config: Doc<'agentConfigs'>, note?: string, launchedBy?: string) {
+  assertNotDemo('Running agents')
   const missionId = mission._id
   const agentConfigId = config._id
   const ws = await ctx.db.get(mission.workspaceId)
@@ -161,6 +162,7 @@ export const control = mutation({
     const run = await ctx.db.get(runId)
     if (!run) throw new Error('Run not found')
     if (action === 'resume') {
+      assertNotDemo('Running agents')
       if (ACTIVE.includes(run.status)) return null
       await ctx.db.patch(runId, { status: 'queued', control: undefined, error: undefined, endedAt: undefined, updatedAt: Date.now() })
       await touchMission(ctx, run.missionId, { status: 'active' })
@@ -190,6 +192,7 @@ export const sendInstruction = mutation({
   handler: async (ctx, { runId, text }) => {
     const run = await ctx.db.get(runId)
     if (!run) throw new Error('Run not found')
+    assertNotDemo('Sending instructions to agents')
     await ctx.db.insert('runInstructions', { runId, text, delivered: false })
     await logEvent(ctx, { workspaceId: run.workspaceId, missionId: run.missionId, runId, kind: 'instruction', title: 'Instruction sent', body: text })
     if (!ACTIVE.includes(run.status) && run.status !== 'cancelled') {
