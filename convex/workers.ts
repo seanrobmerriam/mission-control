@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import type { Doc } from './_generated/dataModel'
-import { assertNotDemo, logEvent } from './lib'
+import { assertNotDemo, interruptRun, logEvent } from './lib'
 
 export const list = query({
   args: {},
@@ -26,10 +26,7 @@ export const register = mutation({
     // Anything this worker was running before it restarted can't still be running.
     for (const status of ['running', 'waiting'] as const) {
       const stale = await ctx.db.query('agentRuns').withIndex('by_workerId_and_status', q => q.eq('workerId', workerId).eq('status', status)).take(50)
-      for (const run of stale) {
-        await ctx.db.patch(run._id, { status: 'interrupted', control: undefined, endedAt: Date.now(), updatedAt: Date.now() })
-        await logEvent(ctx, { workspaceId: run.workspaceId, missionId: run.missionId, runId: run._id, kind: 'status', title: 'Agent interrupted (worker restarted) — resume to continue' })
-      }
+      for (const run of stale) await interruptRun(ctx, run, 'worker restarted')
     }
     const workspaces = await ctx.db.query('workspaces').withIndex('by_workerId', q => q.eq('workerId', workerId)).take(50)
     for (const ws of workspaces) {
@@ -62,6 +59,10 @@ export const workQueue = query({
       const runs = await ctx.db.query('agentRuns').withIndex('by_workerId_and_status', q => q.eq('workerId', workerId).eq('status', status)).take(50)
       for (const r of runs) if (r.control) controlled.push({ runId: r._id, control: r.control })
     }
+    // Runs the watchdog interrupted while this worker was out of touch (e.g. the machine slept).
+    // If the worker still has one going when it reconnects, it pauses it, so it can be resumed cleanly.
+    const interrupted = await ctx.db.query('agentRuns').withIndex('by_workerId_and_status', q => q.eq('workerId', workerId).eq('status', 'interrupted')).order('desc').take(20)
+    for (const r of interrupted) controlled.push({ runId: r._id, control: 'pause' })
     return {
       imports: workspaces.filter(w => w.importStatus === 'requested').map(w => w._id),
       applies: workspaces.filter(w => w.applyStatus === 'requested').map(w => w._id),

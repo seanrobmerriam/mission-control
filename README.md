@@ -48,6 +48,16 @@ Each time the schedule runs, Mission Control creates a copy of the mission with 
 
 Schedules are registered at runtime with the [Convex crons component](https://www.convex.dev/components/crons). Archiving the original mission stops its schedule.
 
+### Watchdog
+
+A cron job runs every two minutes and looks for work that is stuck:
+
+- **A worker goes quiet.** Workers send a heartbeat every 10 seconds. If a worker hasn't sent one for 5 minutes, for example because it crashed or the machine went to sleep, its running agents are marked **Interrupted** and you get a notification. Any questions they were waiting on in the Inbox are cancelled. Resume the run once the worker is back. If the worker was only asleep and still has the agent going when it reconnects, it pauses that agent, so you can resume it cleanly.
+- **A run hasn't started.** If a run has been queued for 15 minutes, you get one reminder that says why: no worker is connected, the worker is offline, or it's online but hasn't picked the run up.
+- **The Inbox is waiting on you.** If a question, plan or approval has been waiting for 30 minutes, you get one reminder. The watchdog never answers or approves anything itself.
+
+The thresholds are at the top of `convex/watchdog.ts`.
+
 ## Apps
 
 The dock holds Mission Control, Agents, Files, Terminal, Inbox and Activity. **All Apps** opens the Applications folder, which also has Settings and the App Store, a catalog of apps planned for later. Press <kbd>⌘K</kbd> for the launcher.
@@ -116,7 +126,7 @@ To try the sample workspace on a development deployment, run `npx convex run dem
 | `app/components/workspace-*.vue` | Desktop chrome: taskbar, dock, window frame, launcher and onboarding. |
 | `app/composables/` | Window manager and layout persistence, the current workspace, the guided tour and demo mode. |
 | `app/utils/apps.ts` | The app registry: titles, icons, window sizes and dock placement. |
-| `convex/` | Backend: schema, missions, agents, Inbox, events, sandbox files, terminal (`exec.ts`), and the demo seed and its nightly reset (`demo.ts`, `crons.ts`). |
+| `convex/` | Backend: schema, missions, agents, Inbox, events, sandbox files, terminal (`exec.ts`), the watchdog (`watchdog.ts`), and the demo seed and its nightly reset (`demo.ts`). Both run from `crons.ts`. |
 | `worker/index.ts` | The local worker: imports projects, runs agents with the Claude Agent SDK, writes changes and runs checks. |
 
 ## Scripts

@@ -237,9 +237,9 @@ function openNotification(n: NonNullable<typeof notifications.value>[number]) {
                 @click="openNotification(n)"
               >
                 <UIcon
-                  :name="n.kind === 'failed' ? 'i-lucide-triangle-alert' : n.kind === 'completed' ? 'i-lucide-check-circle' : 'i-lucide-message-circle-question'"
+                  :name="n.kind === 'failed' ? 'i-lucide-triangle-alert' : n.kind === 'completed' ? 'i-lucide-check-circle' : n.kind === 'info' ? 'i-lucide-info' : 'i-lucide-message-circle-question'"
                   class="mt-0.5 size-4 shrink-0"
-                  :class="n.kind === 'failed' ? 'text-error' : n.kind === 'completed' ? 'text-success' : 'text-warning'"
+                  :class="n.kind === 'failed' ? 'text-error' : n.kind === 'completed' ? 'text-success' : n.kind === 'info' ? 'text-info' : 'text-warning'"
                 />
                 <span class="min-w-0">
                   <span class="block truncate text-sm font-medium">{{ n.title }}</span>

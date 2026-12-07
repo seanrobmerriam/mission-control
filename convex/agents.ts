@@ -224,7 +224,7 @@ export const claimRun = mutation({
   handler: async (ctx, { runId, workerId }) => {
     const run = await ctx.db.get(runId)
     if (!run || run.status !== 'queued') return null
-    await ctx.db.patch(runId, { status: 'running', workerId, startedAt: run.startedAt ?? Date.now(), updatedAt: Date.now() })
+    await ctx.db.patch(runId, { status: 'running', workerId, startedAt: run.startedAt ?? Date.now(), updatedAt: Date.now(), nudgedAt: undefined })
     await logEvent(ctx, { workspaceId: run.workspaceId, missionId: run.missionId, runId, kind: 'status', title: run.claudeSessionId ? 'Agent resumed' : 'Agent started' })
     const mission = await ctx.db.get(run.missionId)
     const config = await ctx.db.get(run.agentConfigId)
