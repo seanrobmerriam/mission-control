@@ -26,6 +26,7 @@ import type * as run from "../run.js";
 import type * as sandbox from "../sandbox.js";
 import type * as schedules from "../schedules.js";
 import type * as session from "../session.js";
+import type * as watchdog from "../watchdog.js";
 import type * as workers from "../workers.js";
 import type * as workspaces from "../workspaces.js";
 
@@ -54,6 +55,7 @@ declare const fullApi: ApiFromModules<{
   sandbox: typeof sandbox;
   schedules: typeof schedules;
   session: typeof session;
+  watchdog: typeof watchdog;
   workers: typeof workers;
   workspaces: typeof workspaces;
 }>;

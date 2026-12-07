@@ -212,11 +212,14 @@ export default defineSchema({
     turns: v.optional(v.number()),
     startedAt: v.optional(v.number()),
     endedAt: v.optional(v.number()),
-    updatedAt: v.number()
+    updatedAt: v.number(),
+    // When the watchdog last said this queued run is still waiting for a worker. Cleared when a worker claims it.
+    nudgedAt: v.optional(v.number())
   })
     .index('by_workspaceId_and_status', ['workspaceId', 'status'])
     .index('by_missionId', ['missionId'])
     .index('by_status', ['status'])
+    .index('by_status_and_nudgedAt', ['status', 'nudgedAt'])
     .index('by_workerId_and_status', ['workerId', 'status']),
 
   // Instructions sent to an agent while it runs (or to resume it).
@@ -253,10 +256,13 @@ export default defineSchema({
     planTasks: v.optional(v.array(v.object({ title: v.string(), detail: v.optional(v.string()) }))),
     status: inboxStatus,
     response: v.optional(v.string()),
-    respondedAt: v.optional(v.number())
+    respondedAt: v.optional(v.number()),
+    // When the watchdog sent a reminder that this is still waiting for an answer.
+    nudgedAt: v.optional(v.number())
   })
     .index('by_workspaceId_and_status', ['workspaceId', 'status'])
-    .index('by_runId_and_status', ['runId', 'status']),
+    .index('by_runId_and_status', ['runId', 'status'])
+    .index('by_status_and_nudgedAt', ['status', 'nudgedAt']),
 
   notifications: defineTable({
     workspaceId: v.id('workspaces'),
